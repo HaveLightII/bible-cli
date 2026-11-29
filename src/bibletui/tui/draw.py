@@ -88,23 +88,15 @@ class DrawMixin:
     def drawStatus(self, h, w):
         curses = self.curses
         if self.commandMode:
-            text = ":" + self.cmdBuffer
-            attr = curses.color_pair(colorCmdLine) | curses.A_BOLD
-            text = text[: max(0, w - 1)]
-            try:
-                self.stdscr.move(h - 1, 0)
-                self.stdscr.clrtoeol()
-                self.stdscr.addstr(h - 1, 0, text, attr)
-            except curses.error:
-                pass
-            return
-        if self.cmdError:
-            text = self.cmdError
+            text = fitWidth(":" + self.cmdBuffer, w - 1)
+            attr = curses.color_pair(colorHelp)
         else:
-            text = self.statusMessage or ""
-        text = text[: max(0, w - 1)]
+            text = fitWidth(self.cmdError or self.statusMessage or "", w - 1).rstrip()
+            attr = curses.color_pair(colorCmdLine)
         try:
-            self.stdscr.addstr(h - 1, 0, text.ljust(w - 1), curses.color_pair(colorHelp))
+            self.stdscr.move(h - 1, 0)
+            self.stdscr.clrtoeol()
+            self.stdscr.addstr(h - 1, 0, text, attr)
         except curses.error:
             pass
 
