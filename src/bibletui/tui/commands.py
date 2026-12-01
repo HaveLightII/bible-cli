@@ -193,14 +193,14 @@ class CommandMixin:
             return
         if not tokens:
             if self.mode == "read" and self.recoveryWorld.selectedBookIndex and self.recoveryWorld.selectedChapter:
-                section = self._currentReadSection()
+                section = self.recoveryWorld.currentVerse()
                 if section is None:
                     self._setCmdError("目前沒有可顯示註解的經節")
                     return
                 self._forceExpandSection(section)
                 return
             if self.mode == "strong_read" and self.strongWorld.selectedBookIndex and self.strongWorld.selectedChapter:
-                verse = self._currentStrongReadVerse()
+                verse = self.strongWorld.currentVerse()
                 if verse is None:
                     self._setCmdError("目前沒有可顯示註解的經節")
                     return

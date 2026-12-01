@@ -33,7 +33,7 @@ class App(NavigationMixin, ClipboardMixin, NotesMixin, DrawMixin, KeyMixin, Comm
     _WORLD_NAV_KEYS = (
         "bookIdx", "bookScroll",
         "selectedBookIndex", "chapterCount", "chapterIdx", "chapterScroll",
-        "selectedChapter", "expanded", "readScroll",
+        "selectedChapter", "selectedVerse", "expanded", "readScroll",
     )
 
     def __init__(self, curses_mod, stdscr, conn, strongBiblePath=None,

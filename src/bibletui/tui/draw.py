@@ -38,6 +38,12 @@ from .theme import (
 
 
 class DrawMixin:
+    def _hasStatusLine(self):
+        return bool(self.commandMode or self.cmdError or self.statusMessage)
+
+    def _visibleRows(self, h):
+        return max(0, h - 1 - int(self._hasStatusLine()))
+
     def draw(self):
         self.stdscr.erase()
         h, w = self.stdscr.getmaxyx()
@@ -73,7 +79,8 @@ class DrawMixin:
             self._drawConfirmPrompt(h, w, " 確定要離開程式嗎？(y/n) ")
         elif self.mode == "confirm_option_reset":
             self._drawConfirmPrompt(h, w, " 確定要重設所有設定嗎？(y/n) ")
-        self.drawStatus(h, w)
+        if self._hasStatusLine():
+            self.drawStatus(h, w)
         self.stdscr.refresh()
 
     def _drawConfirmPrompt(self, h, w, text):
@@ -239,7 +246,6 @@ class DrawMixin:
         return (text, flag if isinstance(flag, int) else 0, None)
 
     def drawRead(self, h, w):
-        curses = self.curses
         world = self.recoveryWorld
         name = bookDisplayName(self.conn, world.selectedBookIndex, "big5")
         flags = []
@@ -248,7 +254,7 @@ class DrawMixin:
         if self.showCuv:
             flags.append("和合本")
         flagS = ("　[" + "／".join(flags) + "]") if flags else ""
-        self._title(f" {name} 第{world.selectedChapter}章{flagS}", w)
+        title = f" {name} 第{world.selectedChapter}章{flagS}"
 
         cacheKey = (
             world.selectedBookIndex,
@@ -262,30 +268,46 @@ class DrawMixin:
             world.readLines, world.verseRow = self._buildReadLines(w)
             world.cacheKey = cacheKey
             world.cacheW = w
-        visible = h - 2
-        maxScroll = max(0, len(world.readLines) - visible)
-        world.readScroll = max(0, min(world.readScroll, maxScroll))
+        self._drawReadLines(world, title, h, w, self.clickMapReadRefs)
+
+    def _drawReadLines(self, world, title, h, w, regionsByRow):
+        curses = self.curses
+        visible = self._visibleRows(h)
+        world.readScroll = world.boundedScroll(world.readScroll, visible)
+        visibleLines = world.readLines[world.readScroll:world.readScroll + visible]
+        verses = [line.verse for line in visibleLines if line.verse is not None]
+        if verses:
+            bounds = f"{verses[0]}-{verses[-1]}"
+            current = f"({world.currentVerse()})"
+            total = len(world.verseRow)
+            for label in (f"第{bounds}節{current}/共{total}節", f"{bounds}{current}/{total}",
+                          f"{bounds}{current}", current):
+                labelWidth = sum(cwidth(c) for c in label)
+                if labelWidth <= w - 1:
+                    title = fitWidth(title, w - 1 - labelWidth) + label
+                    break
+        self._title(title, w)
 
         self.clickMapRead = {}
-        self.clickMapReadRefs = {}
-        for rowI, line in enumerate(world.readLines[world.readScroll:world.readScroll + visible]):
+        regionsByRow.clear()
+        for rowI, line in enumerate(visibleLines):
             y = rowI + 1
             x = 0
             regions = []
-            for text, attr, refTarget in line.segments:
+            for text, attr, target in line.segments:
                 color = curses.color_pair(attr & 0xF) if attr else 0
                 try:
                     self.stdscr.addstr(y, x, text, color | (curses.A_BOLD if attr == (colorOutline | curses.A_BOLD) else 0))
                 except curses.error:
                     pass
                 textWidth = sum(cwidth(c) for c in text)
-                if refTarget is not None:
-                    regions.append((x, x + textWidth, refTarget))
+                if target is not None:
+                    regions.append((x, x + textWidth, target))
                 x += textWidth
             if regions:
-                self.clickMapReadRefs[y] = regions
-            if line.clickable:
-                self.clickMapRead[y] = line.section
+                regionsByRow[y] = regions
+            if line.verse is not None:
+                self.clickMapRead[y] = line
 
     def drawSearchInput(self, h, w):
         self._title(" 搜尋經文", w)
@@ -415,11 +437,10 @@ class DrawMixin:
         return lines
 
     def drawStrongRead(self, h, w):
-        curses = self.curses
         world = self.strongWorld
         name = zhBookNames[world.selectedBookIndex - 1]
         label = self.strongModuleLabel or "原文 Strong"
-        self._title(f" {name} 第{world.selectedChapter}章（{label}）", w)
+        title = f" {name} 第{world.selectedChapter}章（{label}）"
 
         cacheKey = (
             world.selectedBookIndex,
@@ -431,29 +452,7 @@ class DrawMixin:
             world.cacheKey = cacheKey
             world.cacheW = w
 
-        visible = h - 2
-        maxScroll = max(0, len(world.readLines) - visible)
-        world.readScroll = max(0, min(world.readScroll, maxScroll))
-
-        self.clickMapStrongWords = {}
-        for rowI, line in enumerate(
-            world.readLines[world.readScroll:world.readScroll + visible]
-        ):
-            y = rowI + 1
-            x = 0
-            regions = []
-            for text, attr, key in line.segments:
-                color = curses.color_pair(attr & 0xF) if attr else 0
-                try:
-                    self.stdscr.addstr(y, x, text, color)
-                except curses.error:
-                    pass
-                textWidth = sum(cwidth(c) for c in text)
-                if key is not None:
-                    regions.append((x, x + textWidth, key))
-                x += textWidth
-            if regions:
-                self.clickMapStrongWords[y] = regions
+        self._drawReadLines(world, title, h, w, self.clickMapStrongWords)
 
     def _buildHelpLines(self):
         lines = []
@@ -463,7 +462,8 @@ class DrawMixin:
         lines.append("  ↑↓ 或 j k 移動／捲動，Enter 或滑鼠左鍵點擊 選取")
         lines.append("  PageUp/PageDown 或 Space  整頁上下捲動（類似 w3m）")
         lines.append("  讀經畫面 ←→ 切換上下章；e 英文對照；c 恢復本／和合本；n 大綱")
-        lines.append("  讀經畫面點擊經文或 Enter 對準該節  展開／收合該節註解")
+        lines.append("  章節列右側顯示可見經節範圍、括號內的目前節數，以及本章總節數")
+        lines.append("  恢復本點擊經文或按 Enter 可展開／收合目前經節的註解")
         lines.append("  y   複製目前經節　　/   搜尋全經文")
         lines.append("  b 或 B   返回上一頁（含畫面／模式切換的完整紀錄）")
         lines.append("  q   離開程式（詢問 y/n）　　Q   直接離開程式")

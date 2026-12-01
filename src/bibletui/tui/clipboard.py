@@ -35,7 +35,7 @@ class ClipboardMixin:
 
     def _copyCurrentVerse(self):
         world = self.recoveryWorld
-        section = self._currentReadSection()
+        section = world.currentVerse()
         if section is None:
             self.statusMessage = "目前沒有可複製的經節"
             return
@@ -52,7 +52,7 @@ class ClipboardMixin:
 
     def _copyCurrentStrongVerse(self):
         world = self.strongWorld
-        verse = self._currentStrongReadVerse()
+        verse = world.currentVerse()
         if verse is None:
             self.statusMessage = "目前沒有可複製的經節"
             return

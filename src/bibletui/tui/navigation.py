@@ -67,32 +67,12 @@ class NavigationMixin:
         self.strongWorld.cacheKey = None
         return True
 
-    def _currentReadSection(self):
-        world = self.recoveryWorld
-        for line in world.readLines[world.readScroll:]:
-            if line.section is not None:
-                return line.section
-        for line in world.readLines[:world.readScroll]:
-            if line.section is not None:
-                return line.section
-        return None
-
-    def _currentStrongReadVerse(self):
-        world = self.strongWorld
-        for line in world.readLines[world.readScroll:]:
-            if line.verse is not None:
-                return line.verse
-        for line in world.readLines[:world.readScroll]:
-            if line.verse is not None:
-                return line.verse
-        return None
-
     def _currentContextRef(self):
         r, s = self.recoveryWorld, self.strongWorld
         if self.mode == "read" and r.selectedBookIndex and r.selectedChapter:
-            return r.selectedBookIndex, r.selectedChapter, self._currentReadSection()
+            return r.selectedBookIndex, r.selectedChapter, r.currentVerse()
         if self.mode == "strong_read" and s.selectedBookIndex and s.selectedChapter:
-            return s.selectedBookIndex, s.selectedChapter, self._currentStrongReadVerse()
+            return s.selectedBookIndex, s.selectedChapter, s.currentVerse()
         return None, None, None
 
     def _currentAnyBook(self):
@@ -157,23 +137,14 @@ class NavigationMixin:
                 return plainText(row["Scripture"] or "")
         return ""
 
-    @staticmethod
-    def _scrollTargetRow(verseRow, section):
-        if not section or not verseRow:
-            return 0
-        if section in verseRow:
-            return verseRow[section]
-        nearest = min(verseRow, key=lambda s: (abs(s - section), s))
-        return verseRow[nearest]
-
-    def _jumpRecovery(self, bookIndex, chapter, section):
+    def _jumpRecovery(self, bookIndex, chapter, section, *, expand=False):
         world = self.recoveryWorld
         self._pushHistory()
         world.selectedBookIndex = bookIndex
         world.chapterCount = self._maxChapterFor(world, bookIndex)
         chapter = max(1, min(chapter, world.chapterCount))
         world.selectedChapter = chapter
-        world.expanded = set()
+        world.expanded = {section} if expand else set()
         self.mode = world.readMode
         h, w = self.stdscr.getmaxyx()
         w = max(1, w)
@@ -182,7 +153,7 @@ class NavigationMixin:
             bookIndex, chapter, self.showEn, self.showCuv, self.showOutline, frozenset(world.expanded),
         )
         world.cacheW = w
-        world.readScroll = self._scrollTargetRow(world.verseRow, section)
+        world.jumpToVerse(section)
 
     def _jumpStrong(self, bookIndex, chapter, section):
         world = self.strongWorld
@@ -198,4 +169,4 @@ class NavigationMixin:
         world.readLines = self._buildStrongReadLines(w)
         world.cacheKey = (bookIndex, chapter, frozenset(world.expanded))
         world.cacheW = w
-        world.readScroll = self._scrollTargetRow(world.verseRow, section)
+        world.jumpToVerse(section)

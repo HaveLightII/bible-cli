@@ -15,7 +15,7 @@ class World:
         "kind", "books",
         "bookIdx", "bookScroll",
         "selectedBookIndex", "chapterCount", "chapterIdx", "chapterScroll",
-        "selectedChapter", "expanded",
+        "selectedChapter", "selectedVerse", "expanded",
         "readLines", "readScroll", "verseRow", "cacheKey", "cacheW",
         "booksTitle", "chaptersTitleSuffix",
         "bookClickTag", "chapterClickTag",
@@ -39,6 +39,7 @@ class World:
         self.chapterScroll = 0
 
         self.selectedChapter = None
+        self.selectedVerse = None
         self.expanded = set()
 
         self.readLines = []
@@ -56,3 +57,21 @@ class World:
         self.readMode = readMode
         self.backKeys = backKeys
         self.supportsSearch = supportsSearch
+
+    def currentVerse(self):
+        if self.selectedVerse in self.verseRow:
+            return self.selectedVerse
+        for row in range(self.readScroll, len(self.readLines)):
+            verse = self.readLines[row].verse
+            if verse is not None:
+                return verse
+        return next(reversed(self.verseRow), None)
+
+    def jumpToVerse(self, verse):
+        if verse is not None and verse not in self.verseRow:
+            verse = min(self.verseRow, key=lambda v: (abs(v - verse), v), default=None)
+        self.selectedVerse = verse
+        self.readScroll = self.verseRow.get(verse, 0)
+
+    def boundedScroll(self, row, visible):
+        return max(0, min(row, len(self.readLines) - visible))

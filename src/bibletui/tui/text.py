@@ -89,6 +89,10 @@ class Line:
         self.section = section
         self.clickable = clickable
 
+    @property
+    def verse(self):
+        return self.section
+
 
 class SegLine:
     __slots__ = ("segments", "verse")

@@ -63,40 +63,10 @@ class KeyMixin:
     def _enterChapterFor(self, world):
         self._pushHistory()
         world.selectedChapter = world.chapterIdx + 1
+        world.selectedVerse = None
         world.readScroll = 0
         world.expanded = set()
         self.mode = world.readMode
-
-    def _keyStrongRead(self, ch):
-        curses = self.curses
-        world = self.strongWorld
-        if ch in (curses.KEY_UP, ord("k")):
-            world.readScroll = max(0, world.readScroll - 1)
-        elif ch in (curses.KEY_DOWN, ord("j")):
-            world.readScroll += 1
-        elif ch == curses.KEY_NPAGE or ch == ord(" "):
-            world.readScroll += self._pageStep()
-        elif ch == curses.KEY_PPAGE:
-            world.readScroll = max(0, world.readScroll - self._pageStep())
-        elif ch in (curses.KEY_LEFT, ord("h")):
-            if world.selectedChapter > 1:
-                world.selectedChapter -= 1
-                world.readScroll = 0
-                world.expanded = set()
-        elif ch in (curses.KEY_RIGHT, ord("l")):
-            if world.selectedChapter < world.chapterCount:
-                world.selectedChapter += 1
-                world.readScroll = 0
-                world.expanded = set()
-        elif ch in (ord("e"), ord("c"), ord("n")):
-            self.statusMessage = missingContentMsg
-        elif ch in (ord("y"), ord("Y")):
-            self._copyCurrentStrongVerse()
-        elif ch == ord("/"):
-            self._openSearch()
-        elif ch in (27, curses.KEY_BACKSPACE, 127, 8):
-            self._goBack()
-        return True
 
     def _openTextView(self, title, bodyText):
         self._pushHistory()
@@ -251,7 +221,7 @@ class KeyMixin:
         elif self.mode == "chapters":
             return self._keyChaptersFor(self.recoveryWorld, ch)
         elif self.mode == "read":
-            return self._keyRead(ch)
+            return self._keyReadFor(self.recoveryWorld, ch)
         elif self.mode == "search_input":
             return self._keySearchInput(ch)
         elif self.mode == "search_results":
@@ -261,7 +231,7 @@ class KeyMixin:
         elif self.mode == "strong_chapters":
             return self._keyChaptersFor(self.strongWorld, ch)
         elif self.mode == "strong_read":
-            return self._keyStrongRead(ch)
+            return self._keyReadFor(self.strongWorld, ch)
         elif self.mode == "option":
             return self._keyOption(ch)
         elif self.mode == "text_view":
@@ -291,19 +261,15 @@ class KeyMixin:
                     self._enterChapterFor(self.recoveryWorld)
                     break
         elif self.mode == "read":
-            refRegions = self.clickMapReadRefs.get(y)
-            jumped = False
-            if refRegions:
-                for xs, xe, target in refRegions:
-                    if xs <= x < xe:
-                        tb, tc, ts = target
-                        self._jumpRecovery(tb, tc, ts)
-                        jumped = True
-                        break
-            if not jumped:
-                section = self.clickMapRead.get(y)
-                if section is not None:
-                    self._toggleExpandSection(section)
+            for xs, xe, target in self.clickMapReadRefs.get(y, ()):
+                if xs <= x < xe:
+                    self._jumpRecovery(*target)
+                    return
+            line = self.clickMapRead.get(y)
+            if line is not None:
+                self.recoveryWorld.selectedVerse = line.verse
+                if line.clickable:
+                    self._toggleExpandSection(line.verse)
         elif self.mode == "search_results":
             item = self.clickMap.get(y)
             if item and item[0] == "search_result":
@@ -321,6 +287,9 @@ class KeyMixin:
                     self._enterChapterFor(self.strongWorld)
                     break
         elif self.mode == "strong_read":
+            line = self.clickMapRead.get(y)
+            if line is not None:
+                self.strongWorld.selectedVerse = line.verse
             regions = self.clickMapStrongWords.get(y)
             if regions:
                 for xs, xe, key in regions:
@@ -339,7 +308,7 @@ class KeyMixin:
         elif self.mode == "chapters":
             self.recoveryWorld.chapterScroll = max(0, self.recoveryWorld.chapterScroll + delta)
         elif self.mode == "read":
-            self.recoveryWorld.readScroll = max(0, self.recoveryWorld.readScroll + delta)
+            self._scrollRead(self.recoveryWorld, delta)
         elif self.mode == "search_results":
             self.searchIdx = max(0, min(len(self.searchResults) - 1, self.searchIdx + delta))
         elif self.mode == "strong_books":
@@ -348,45 +317,58 @@ class KeyMixin:
         elif self.mode == "strong_chapters":
             self.strongWorld.chapterScroll = max(0, self.strongWorld.chapterScroll + delta)
         elif self.mode == "strong_read":
-            self.strongWorld.readScroll = max(0, self.strongWorld.readScroll + delta)
+            self._scrollRead(self.strongWorld, delta)
         elif self.mode == "text_view":
             self._textViewScroll = max(0, self._textViewScroll + delta)
         elif self.mode == "help":
             self.helpScroll = max(0, self.helpScroll + delta)
 
-    def _keyRead(self, ch):
+    def _scrollRead(self, world, delta):
+        h, _ = self.stdscr.getmaxyx()
+        row = world.boundedScroll(world.readScroll + delta, self._visibleRows(h))
+        if row != world.readScroll:
+            world.selectedVerse = None
+            world.readScroll = row
+
+    def _keyReadFor(self, world, ch):
         curses = self.curses
-        world = self.recoveryWorld
         if ch in (curses.KEY_UP, ord("k")):
-            world.readScroll = max(0, world.readScroll - 1)
+            self._scrollRead(world, -1)
         elif ch in (curses.KEY_DOWN, ord("j")):
-            world.readScroll += 1
+            self._scrollRead(world, 1)
         elif ch == curses.KEY_NPAGE or ch == ord(" "):
-            world.readScroll += self._pageStep()
+            self._scrollRead(world, self._pageStep())
         elif ch == curses.KEY_PPAGE:
-            world.readScroll = max(0, world.readScroll - self._pageStep())
+            self._scrollRead(world, -self._pageStep())
         elif ch in (curses.KEY_LEFT, ord("h")):
             if world.selectedChapter > 1:
                 world.selectedChapter -= 1
+                world.selectedVerse = None
                 world.readScroll = 0
                 world.expanded = set()
         elif ch in (curses.KEY_RIGHT, ord("l")):
             if world.selectedChapter < world.chapterCount:
                 world.selectedChapter += 1
+                world.selectedVerse = None
                 world.readScroll = 0
                 world.expanded = set()
+        elif world.kind == "strong" and ch in (ord("e"), ord("c"), ord("n")):
+            self.statusMessage = missingContentMsg
         elif ch == ord("e"):
             self.showEn = not self.showEn
         elif ch == ord("c"):
             self.showCuv = not self.showCuv
         elif ch == ord("n"):
             self.showOutline = not self.showOutline
-        elif ch in (10, 13, curses.KEY_ENTER):
-            section = self._currentReadSection()
+        elif world.kind == "recovery" and ch in (10, 13, curses.KEY_ENTER):
+            section = world.currentVerse()
             if section is not None:
                 self._toggleExpandSection(section)
         elif ch in (ord("y"), ord("Y")):
-            self._copyCurrentVerse()
+            if world.kind == "strong":
+                self._copyCurrentStrongVerse()
+            else:
+                self._copyCurrentVerse()
         elif ch == ord("/"):
             self._openSearch()
         elif ch in (27, curses.KEY_BACKSPACE, 127, 8):
@@ -456,12 +438,5 @@ class KeyMixin:
         r = self.searchResults[self.searchIdx]
         if self.searchKind == "strong":
             self._jumpStrong(r["book_index"], r["chapter"], r["section"])
-            return
-        self._pushHistory()
-        world = self.recoveryWorld
-        world.selectedBookIndex = r["book_index"]
-        world.chapterCount = self._maxChapterFor(world, world.selectedBookIndex)
-        world.selectedChapter = r["chapter"]
-        world.readScroll = 0
-        world.expanded = {r["section"]}
-        self.mode = "read"
+        else:
+            self._jumpRecovery(r["book_index"], r["chapter"], r["section"], expand=True)
