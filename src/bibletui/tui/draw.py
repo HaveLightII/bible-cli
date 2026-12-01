@@ -122,10 +122,10 @@ class DrawMixin:
     def _drawBooksFor(self, world, h, w):
         curses = self.curses
         self._title(world.booksTitle, w)
-        visible = h - 2
+        visible = self._visibleRows(h)
         if world.bookIdx < world.bookScroll:
             world.bookScroll = world.bookIdx
-        if world.bookIdx >= world.bookScroll + visible:
+        if visible and world.bookIdx >= world.bookScroll + visible:
             world.bookScroll = world.bookIdx - visible + 1
 
         self.clickMap = {}
@@ -144,14 +144,14 @@ class DrawMixin:
         curses = self.curses
         name = self._bookNameFor(world, world.selectedBookIndex)
         self._title(f" {name}{world.chaptersTitleSuffix}", w)
-        visible = h - 2
+        visible = self._visibleRows(h)
         cols = max(1, (w - 1) // 8)
         self.clickMap = {}
         for i in range(world.chapterCount):
             row = i // cols
             col = i % cols
             y = row + 1 - world.chapterScroll
-            if y < 1 or y > h - 2:
+            if y < 1 or y > visible:
                 continue
             x = col * 8
             label = f"第{i+1:>3}章"
@@ -319,10 +319,10 @@ class DrawMixin:
     def drawSearchResults(self, h, w):
         curses = self.curses
         self._title(f" 搜尋「{self.searchQuery}」共 {len(self.searchResults)} 筆", w)
-        visible = h - 2
+        visible = self._visibleRows(h)
         if self.searchIdx < self.searchScroll:
             self.searchScroll = self.searchIdx
-        if self.searchIdx >= self.searchScroll + visible:
+        if visible and self.searchIdx >= self.searchScroll + visible:
             self.searchScroll = self.searchIdx - visible + 1
         self.clickMap = {}
         for rowI, r in enumerate(self.searchResults[self.searchScroll:self.searchScroll + visible]):
@@ -530,7 +530,7 @@ class DrawMixin:
 
     def drawHelp(self, h, w):
         self._title(" 說明", w)
-        visible = h - 2
+        visible = self._visibleRows(h)
         lines = self._helpTextLines
         maxScroll = max(0, len(lines) - visible)
         self.helpScroll = max(0, min(self.helpScroll, maxScroll))
@@ -543,9 +543,10 @@ class DrawMixin:
     def drawOption(self, h, w):
         curses = self.curses
         self._title(" 設定 (Enter 編輯／儲存，Esc 取消編輯，b 返回)", w)
+        visible = self._visibleRows(h)
         for i, (key, label) in enumerate(optionFields):
             y = i + 1
-            if y > h - 2:
+            if y > visible:
                 break
             if self._optionEditing and i == self._optionFieldIdx:
                 line = f"{label}: {self._optionEditBuffer}"
@@ -571,7 +572,7 @@ class DrawMixin:
             self._textViewLines = wrapped
             self._textViewCacheW = w
         lines = self._textViewLines
-        visible = h - 2
+        visible = self._visibleRows(h)
         maxScroll = max(0, len(lines) - visible)
         self._textViewScroll = max(0, min(self._textViewScroll, maxScroll))
         for i, l in enumerate(lines[self._textViewScroll:self._textViewScroll + visible]):

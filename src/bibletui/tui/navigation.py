@@ -21,7 +21,7 @@ class NavigationMixin:
 
     def _pageStep(self):
         h, _w = self.stdscr.getmaxyx()
-        return max(1, (h - 2) - 1)
+        return max(1, self._visibleRows(h) - 1)
 
     def _snapshotWorld(self, world):
         snap = {}
