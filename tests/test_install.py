@@ -2,6 +2,8 @@ import gzip
 import os
 import sqlite3
 import unittest
+import zipfile
+from contextlib import closing
 from unittest import mock
 
 import fixtures
@@ -96,7 +98,7 @@ class InstallUnitTests(fixtures.TempCase):
         self.assertIn("解壓縮失敗", msg)
         self.assertEqual(os.listdir(self.dest), [])
 
-    def test_sniffAndHasTablesCloseConnectionOnError(self):
+    def test_schemaChecksCloseConnectionOnError(self):
         junk = os.path.join(self.tmp, "junk.db")
         with open(junk, "wb") as f:
             f.write(b"not sqlite")
@@ -111,7 +113,8 @@ class InstallUnitTests(fixtures.TempCase):
         with mock.patch.object(sqlite3, "connect", spy):
             self.assertIsNone(ins._sniffMybibleKind(junk))
             self.assertFalse(ins.hasTables(junk, ["Bible"]))
-        self.assertEqual(len(opened), 2)
+            self.assertFalse(ins.isRecoveryDb(junk))
+        self.assertEqual(len(opened), 3)
         for c in opened:
             with self.assertRaises(sqlite3.ProgrammingError):
                 c.execute("SELECT 1")
@@ -162,7 +165,7 @@ class InstallUnitTests(fixtures.TempCase):
         self.assertIn("不是恢復本", msg)
         os.remove(bad)
         good = os.path.join(self.files, "bible_db")
-        makeDb(good, ["content", "book_name"])
+        fixtures.makeRecoveryDb(good)
         status, msg = ins.installOne(good, self.dest)
         self.assertEqual(status, "installed")
         self.assertIn("作者版本不同", msg)
@@ -177,8 +180,55 @@ class InstallUnitTests(fixtures.TempCase):
         self.assertEqual(found, ["bible_db", "cuvt.bbl.mybible", "strong_lite.dct.mybible.gz"])
         self.assertEqual(ins.findInDir(os.path.join(self.tmp, "missing")), [])
 
+    def test_invalidCustomDbCannotReplaceInstalledVersion(self):
+        good = os.path.join(self.files, "edition.db")
+        fixtures.makeRecoveryDb(good)
+        self.assertEqual(ins.installOne(good, self.dest)[0], "installed")
+        self.assertEqual(ins.installOne(good, self.dest)[0], "skipped")
+        bad = os.path.join(self.work, "edition.db")
+        makeDb(bad, ["book_name", "content"])
+        self.assertEqual(ins.installOne(bad, self.dest, force=True)[0], "error")
+        self.assertEqual(ins.installOne(good, self.dest)[0], "skipped")
+
 
 class InstallCliTests(fixtures.TempCase):
+    def test_customDbInstallDiscoverReadAndUninstall(self):
+        src = os.path.join(self.files, "Study.DB")
+        fixtures.makeRecoveryDb(src)
+        with closing(sqlite3.connect(src)) as conn:
+            conn.executescript("DROP TABLE outline; DROP TABLE footnote; DROP TABLE book_intro;")
+        gzPath = src + ".gz"
+        with open(src, "rb") as fin, gzip.open(gzPath, "wb") as fout:
+            fout.write(fin.read())
+        os.remove(src)
+        p = self.run_(["data", "install", "--from-dir", self.files])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(os.listdir(self.dataDir), ["Study.DB"])
+        makeDb(os.path.join(self.dataDir, "other.db"), ["content", "book_name"])
+        makeDb(os.path.join(self.dataDir, "bible-note.db"), ["settings"])
+        p = self.run_(["data", "list"])
+        self.assertIn("* Study.DB", p.stdout)
+        self.assertNotIn("other.db", p.stdout)
+        self.assertNotIn("bible-note.db", p.stdout)
+        p = self.run_(["read", "創", "1:1", "--no-color"])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("恢復本測試甲乙丙1", p.stdout)
+        self.assertEqual(self.run_(["data", "uninstall", "Study.DB", "-y"]).returncode, 0)
+        self.assertFalse(os.path.exists(os.path.join(self.dataDir, "Study.DB")))
+
+    def test_zipWithSeveralRecoveryDbs(self):
+        fixtures.makeRecoveryDb(self.dbPath)
+        archive = os.path.join(self.files, "translations.zip")
+        with zipfile.ZipFile(archive, "w") as z:
+            z.write(self.dbPath, "bible.db")
+            z.write(self.dbPath, "sub/another.db")
+        p = self.run_(["data", "install", "--from-file", archive])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(sorted(os.listdir(self.dataDir)), ["another.db", "bible.db"])
+        p = self.run_(["data", "list"])
+        self.assertIn("* recovery", p.stdout)
+        self.assertIn("  another.db", p.stdout)
+
     def test_installThenRead(self):
         fixtures.makeCuvModule(os.path.join(self.files, "cuvt_bbl.mybible"))
         fixtures.makeDictModule(os.path.join(self.files, "strong_lite.dct.mybible"))

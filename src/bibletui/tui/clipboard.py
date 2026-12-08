@@ -9,10 +9,7 @@ from ..sources.cuv import (
     CuvSource,
     plainText,
 )
-from ..sources.recovery import (
-    bookDisplayName,
-    getFootnotes,
-)
+from ..sources.recovery import bookDisplayName
 
 
 class ClipboardMixin:
@@ -101,7 +98,7 @@ class ClipboardMixin:
         langPrimary = "cuv_big5" if self.showCuv else "big5"
         parts = []
         for s in sections:
-            for f in getFootnotes(self.conn, langPrimary, bookIndex, chapter, s):
+            for f in self.source.footnotes(langPrimary, bookIndex, chapter, s):
                 if f["note"]:
                     parts.append(f["note"])
         if not parts:

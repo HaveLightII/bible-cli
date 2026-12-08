@@ -10,7 +10,8 @@ import zipfile
 import zlib
 from contextlib import closing
 
-from .resources import _sniffMybibleKind
+from .resources import _sniffMybibleKind, isRecoveryDbName
+from .sources.recovery import isRecoveryDb
 
 knownDataFiles = {
     "cuvt.bbl.mybible": {
@@ -29,9 +30,6 @@ knownDataFiles = {
         "label": "恢復本",
     },
 }
-
-recoveryTables = ("content", "book_name")
-
 
 def stripGz(name):
     return name[:-3] if name.lower().endswith(".gz") else name
@@ -100,7 +98,7 @@ def findInstallable(dirPath):
         if not os.path.isfile(full):
             continue
         base = stripArchive(n).lower()
-        if matchKnownName(n) or base.endswith((".bbl.mybible", ".dct.mybible")):
+        if matchKnownName(n) or isRecoveryDbName(base) or base.endswith((".bbl.mybible", ".dct.mybible")):
             found.append(full)
     return found
 
@@ -148,7 +146,7 @@ def _destNameFor(name):
     known = matchKnownName(name)
     if known:
         return known, known
-    if name.lower().endswith(".mybible"):
+    if isRecoveryDbName(name) or name.lower().endswith(".mybible"):
         return name, None
     return None, None
 
@@ -165,10 +163,10 @@ def _installZip(srcPath, destDir, force):
             if info.is_dir():
                 continue
             base = posixpath.basename(info.filename.replace("\\", "/"))
-            if base.lower().endswith(".mybible") and not base.startswith("."):
+            if not base.startswith(".") and (isRecoveryDbName(base) or base.lower().endswith(".mybible")):
                 members.append((info, base))
         if not members:
-            return [("error", f"{srcPath}: 壓縮檔內沒有 .mybible 模組")]
+            return [("error", f"{srcPath}: 壓縮檔內沒有 .mybible 或 .db 模組")]
         for info, base in members:
             destName, known = _destNameFor(base)
             results.append(_stageFrom(
@@ -196,13 +194,9 @@ def installOne(srcPath, destDir, force=False):
         return "error", f"{srcPath}: 內含多個模組，請改用 installMany"
     name = stripGz(os.path.basename(srcPath))
     gz = name != os.path.basename(srcPath) and not isPlainSqlite(srcPath)
-    known = matchKnownName(name)
-    if known:
-        destName = known
-    elif name.lower().endswith(".mybible"):
-        destName = name
-    else:
-        return "error", f"{srcPath}: 無法辨識的資料檔（支援 bible.db 與 .mybible 模組，可為 .gz 或 .zip）"
+    destName, known = _destNameFor(name)
+    if not destName:
+        return "error", f"{srcPath}: 無法辨識的資料檔（支援恢復本格式 .db 與 .mybible 模組，可為 .gz 或 .zip）"
 
     if gz:
         return _stageFrom(
@@ -225,8 +219,8 @@ def _installFrom(workPath, destName, known, destPath, force):
             return "error", f"{destName}: 內容不是聖經模組（.bbl）"
         if not known and lowerName.endswith(".dct.mybible") and kind != "dict":
             return "error", f"{destName}: 內容不是字典模組（.dct）"
-    elif destName == "bible.db" and not hasTables(workPath, recoveryTables):
-        return "error", f"{workPath}: 不是恢復本資料庫（缺少 {'、'.join(recoveryTables)} 資料表）"
+    elif not isRecoveryDb(workPath):
+        return "error", f"{destName}: 不是恢復本格式的資料庫（請確認 content、book_name 資料表及其欄位）"
 
     digest = sha256Of(workPath)
     if os.path.isfile(destPath) and sha256Of(destPath) == digest:

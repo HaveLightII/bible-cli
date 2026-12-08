@@ -6,9 +6,20 @@ from contextlib import closing
 
 from .config import getDefaultId
 from .paths import scriptDir, userDataDir
+from .sources.recovery import isRecoveryDb
 
 preferredBibleFile = "cuvt.bbl.mybible"
 moduleSuffix = {"bible": ".bbl.mybible", "dict": ".dct.mybible"}
+
+
+def isRecoveryDbName(name):
+    lower = name.lower()
+    return lower.endswith(".db") and lower not in ("bible-note.db", ".bible-note.db")
+
+
+def recoveryDbOrder(path):
+    name = os.path.basename(path).lower()
+    return (name != "bible.db", name)
 
 
 def _sniffMybibleKind(path):
@@ -32,10 +43,6 @@ def detectResources(baseDir=None):
     baseDir = baseDir or scriptDir or os.getcwd()
     resources = {"db": None, "dict": None, "strongBible": None}
 
-    dbPath = os.path.join(baseDir, "bible.db")
-    if os.path.isfile(dbPath):
-        resources["db"] = dbPath
-
     try:
         entries = sorted(os.listdir(baseDir))
     except OSError:
@@ -46,7 +53,11 @@ def detectResources(baseDir=None):
         if not os.path.isfile(full):
             continue
         lower = fname.lower()
-        if lower.endswith(".dct.mybible"):
+        if isRecoveryDbName(lower):
+            current = resources["db"]
+            if (not current or recoveryDbOrder(full) < recoveryDbOrder(current)) and isRecoveryDb(full):
+                resources["db"] = full
+        elif lower.endswith(".dct.mybible"):
             resources["dict"] = resources["dict"] or full
         elif lower.endswith(".bbl.mybible"):
             if lower == preferredBibleFile:
@@ -63,8 +74,8 @@ def detectResources(baseDir=None):
     return resources
 
 
-def _isPreferredBible(path):
-    return bool(path) and os.path.basename(path).lower() == preferredBibleFile
+def _named(path, name):
+    return bool(path) and os.path.basename(path).lower() == name
 
 
 def resourceSearchDirs():
@@ -98,15 +109,15 @@ def resolveResources(args=None, settings=None):
     found = {"db": None, "dict": None, "strongBible": None}
     for d in resourceSearchDirs():
         extra = detectResources(d)
-        if _isPreferredBible(extra["strongBible"]) and not _isPreferredBible(found["strongBible"]):
-            found["strongBible"] = extra["strongBible"]
+        for key, name in (("db", "bible.db"), ("strongBible", preferredBibleFile)):
+            if _named(extra[key], name) and not _named(found[key], name):
+                found[key] = extra[key]
         found = {k: found[k] or extra[k] for k in found}
     argDb = getattr(args, "db", None)
     argDict = getattr(args, "dict", None)
     argStrong = getattr(args, "strongbible", None)
     chains = {
-        "db": ([argDb, settings.get("recovery_db_path"), found["db"]],
-               argDb or os.path.join(scriptDir or userDataDir(), "bible.db")),
+        "db": ([argDb, settings.get("recovery_db_path"), found["db"]], argDb),
         "dict": ([argDict, os.environ.get("BIBLE_STRONG_DICT"),
                   pathForModuleId("dict", getDefaultId("dict")),
                   settings.get("dict_db_path"), found["dict"]],

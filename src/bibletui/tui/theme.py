@@ -23,7 +23,7 @@ colorCmdLine = 7
 
 
 optionFields = [
-    ("recovery_db_path", "恢復本資料庫路徑 (bible.db)"),
+    ("recovery_db_path", "恢復本格式資料庫路徑 (.db)"),
     ("strong_db_path", "Strong 原文聖經模組路徑 (.bbl.mybible)"),
     ("dict_db_path", "Strong 原文字典路徑 (.dct.mybible)"),
     ("default_mode", "預設啟動模式 (recovery 或 strong)"),

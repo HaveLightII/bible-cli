@@ -58,8 +58,10 @@ badDb = os.path.join(src, "bible.db")
 makeDb(badDb, ["foo"])
 status, msg = ins.installOne(badDb, dest)
 assert status == "error" and "不是恢復本" in msg, msg
-makeDb(badDb + "2", ["content", "book_name"])
-os.rename(badDb + "2", os.path.join(src, "bible_db"))
+with sqlite3.connect(os.path.join(src, "bible_db")) as c:
+    c.execute("CREATE TABLE content (language, book_index, chapter, section, content)")
+    c.execute("CREATE TABLE book_name (language, book_index, name, acronym_name)")
+c.close()
 status, msg = ins.installOne(os.path.join(src, "bible_db"), dest)
 assert status == "installed" and "作者版本不同" in msg, msg
 assert os.path.isfile(os.path.join(dest, "bible.db"))

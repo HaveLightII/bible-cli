@@ -56,8 +56,6 @@ from .sources.recovery import (
     RecoverySource,
     bookDisplayName,
     connect,
-    getFootnotes,
-    getOutlines,
 )
 from .sources.strongdict import (
     StrongDictSource,
@@ -77,7 +75,7 @@ __all__ = ["main"]
 def cmdData(args, _conn):
     resources = resolveResources(args, _loadStoredSettingsDict())
     labels = (
-        ("db", "恢復本 bible.db"),
+        ("db", "恢復本格式 .db"),
         ("strongBible", "和合本/Strong 模組 .bbl.mybible"),
         ("dict", "Strong 字典 .dct.mybible"),
     )
@@ -102,7 +100,7 @@ def cmdDataInstall(args, _conn):
         if not found:
             sys.stderr.write(
                 f"{args.fromDir}: 找不到可安裝的檔案"
-                "（bible.db、*.bbl.mybible、*.dct.mybible，.gz 與 .zip 壓縮檔亦可）\n"
+                "（*.db、*.bbl.mybible、*.dct.mybible，.gz 與 .zip 壓縮檔亦可）\n"
             )
             sys.exit(2)
         sources.extend(found)
@@ -403,7 +401,7 @@ def renderChapter(conn, bookIndex, chapter, sectionFilter, langPrimary,
         sys.stderr.write("查無此章節\n")
         sys.exit(1)
 
-    outlines = getOutlines(conn, langPrimary, bookIndex, chapter) if showOutline else {}
+    outlines = source.outlines(langPrimary, bookIndex, chapter) if showOutline else {}
 
     secondaryMap = {}
     if langSecondary:
@@ -426,7 +424,7 @@ def renderChapter(conn, bookIndex, chapter, sectionFilter, langPrimary,
 
         content = r["content"]
         if showFootnote:
-            fn = getFootnotes(conn, langPrimary, bookIndex, chapter, section)
+            fn = source.footnotes(langPrimary, bookIndex, chapter, section)
             content = insertFootnoteMarkers(
                 content, [(f["location"], f["seq"]) for f in fn], color=color
             )
@@ -616,11 +614,11 @@ def buildParser():
     )
     pInstall.add_argument(
         "--from-dir", dest="fromDir", default=None,
-        help="含 bible.db、*.bbl.mybible、*.dct.mybible 的資料夾（.gz、.zip 壓縮檔可直接使用）",
+        help="含恢復本格式 *.db、*.bbl.mybible、*.dct.mybible 的資料夾（可使用 .gz、.zip）",
     )
     pInstall.add_argument(
         "--from-file", dest="fromFile", action="append", default=[],
-        help="單一資料檔路徑（可為 .gz 或含 .mybible 的 .zip），可重複指定",
+        help="單一資料檔路徑（可為 .gz 或含 .db、.mybible 的 .zip），可重複指定",
     )
     pInstall.add_argument(
         "--force", action="store_true", help="目標已存在且內容不同時仍覆蓋",
@@ -647,7 +645,7 @@ def buildParser():
 
 noDatabaseMsg = (
     "找不到可用的聖經資料庫。\n"
-    "請將 bible.db（恢復本）或 .mybible 檔案放在使用者資料目錄或目前目錄"
+    "請將恢復本格式的 .db 或 .mybible 檔案放在使用者資料目錄或目前目錄"
     "（從原始碼執行時也包含 bible.py 所在目錄），\n"
     f"並可執行 `{launchCommand()} data` 查看搜尋位置與偵測結果；"
     f"下載資料檔後可用 `{launchCommand()} data install --from-dir <資料夾>` 安裝。\n"
@@ -661,7 +659,7 @@ def resolveSourceKind(args):
     want = getattr(args, "source", None)
     if want == "recovery":
         if not hasDb:
-            sys.stderr.write(f"找不到恢復本資料庫: {args.db}\n")
+            sys.stderr.write(f"找不到恢復本資料庫: {args.db or '請安裝相容的 .db 檔案'}\n")
             sys.exit(1)
         return "recovery"
     if want == "cuv":
@@ -693,7 +691,7 @@ def checkSourceCapabilities(args, kind):
     if problems:
         sys.stderr.write(
             f"{missingContentMsg}：和合本來源不支援 {'、'.join(problems)}；"
-            "請改用 --source recovery（需要恢復本 bible.db）。\n"
+            "請改用 --source recovery（需要恢復本格式的 .db）。\n"
         )
         sys.exit(2)
 
@@ -738,7 +736,7 @@ def launchInteractive(args, resources):
             sys.stderr.write(noDatabaseMsg)
             sys.exit(1)
     elif mode == "recovery" and not hasDb:
-        sys.stderr.write(f"找不到恢復本資料庫: {dbPath}\n")
+        sys.stderr.write(f"找不到恢復本資料庫: {dbPath or '請安裝相容的 .db 檔案'}\n")
         sys.exit(1)
     elif mode == "strong" and not hasStrongBible:
         sys.stderr.write("找不到 Strong 原文聖經模組 (.bbl.mybible)。\n")
@@ -813,8 +811,8 @@ def main():
         args.func(args, conn)
         return
 
-    if not os.path.exists(args.db):
-        sys.stderr.write(f"找不到恢復本資料庫: {args.db}\n{needRecoveryMsg}\n")
+    if not args.db or not os.path.exists(args.db):
+        sys.stderr.write(f"找不到恢復本資料庫: {args.db or '請安裝相容的 .db 檔案'}\n{needRecoveryMsg}\n")
         sys.exit(1)
 
     conn = connect(args.db)

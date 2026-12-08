@@ -28,6 +28,9 @@ class KeyMixin:
         return True
 
     def _enterBookFor(self, world):
+        if not world.books:
+            self.statusMessage = "此資料庫沒有可顯示的書卷"
+            return
         self._pushHistory()
         world.selectedBookIndex = world.books[world.bookIdx][0]
         world.chapterCount = self._maxChapterFor(world, world.selectedBookIndex)
@@ -208,9 +211,14 @@ class KeyMixin:
                     self._pushHistory()
                     self.mode = "strong_books"
                 return True
-            if ch in (ord("r"), ord("R")) and self.hasDb and self.mode.startswith("strong"):
-                self._pushHistory()
-                self.mode = "books"
+            if ch in (ord("r"), ord("R")) and self.hasDb:
+                if self.mode in ("books", "chapters", "read") or (
+                    self.mode == "search_results" and self.searchKind == "recovery"
+                ):
+                    self._cycleRecoveryDb()
+                else:
+                    self._pushHistory()
+                    self.mode = "books"
                 return True
             if ch in (ord("o"), ord("O")) and self.storageEnabled and self.mode != "option":
                 self._cmdOption([])

@@ -1,13 +1,96 @@
-"""TUI 的聖經模組切換（:module）。"""
+"""TUI 的恢復本資料庫與 MySword 聖經模組切換。"""
 
 import os
+import sqlite3
 
 from ..config import setDefaultId
-from ..modules import describe, effectiveDefault, findModule, ModuleLookupError, scanModules
+from ..modules import describe, findModule, ModuleLookupError, scanModules
+from ..resources import recoveryDbOrder
 from ..sources.cuv import CuvSource
+from ..sources.recovery import RecoverySource, openRecoveryDb
 
 
 class ModuleMixin:
+    def _setRecoveryTitle(self):
+        name = os.path.basename(self.recoveryPath or "")
+        suffix = f"（{name}）" if name else ""
+        self.recoveryWorld.booksTitle = " 書卷清單" + suffix
+        self.recoveryWorld.chaptersTitleSuffix = suffix
+
+    def _loadRecoveryDb(self, path):
+        try:
+            conn = openRecoveryDb(path)
+        except (OSError, sqlite3.Error) as e:
+            self.statusMessage = f"無法開啟 {path}：{e}"
+            return False
+        source = RecoverySource(conn)
+        try:
+            books = source.listBooks()
+        except sqlite3.Error as e:
+            conn.close()
+            self.statusMessage = f"無法讀取 {path}：{e}"
+            return False
+        self.conn.close()
+        self.conn = conn
+        self.source = source
+        self.recoveryPath = path
+        self.recoveryWorld.books = books
+        self._setRecoveryTitle()
+        return True
+
+    def _cycleRecoveryDb(self):
+        paths = [m.path for m in scanModules() if m.kind == "recovery"]
+        if self.initialRecoveryPath and os.path.isfile(self.initialRecoveryPath):
+            paths.append(self.initialRecoveryPath)
+        paths = sorted(dict.fromkeys(os.path.realpath(p) for p in paths), key=recoveryDbOrder)
+        current = os.path.realpath(self.recoveryPath) if self.recoveryPath else None
+        if not paths or paths == [current]:
+            self.statusMessage = "沒有其他 .db 資料庫可切換（見 bible data install）"
+            return
+        index = paths.index(current) + 1 if current in paths else 0
+        target = paths[index % len(paths)]
+        world = self.recoveryWorld
+        inBooks = self.mode == world.booksMode
+        book = world.books[world.bookIdx][0] if inBooks and world.books else world.selectedBookIndex
+        verse = world.currentVerse() if self.mode == world.readMode else None
+        previous = self._snapshot()
+        if not self._loadRecoveryDb(target):
+            return
+        self.history.append(previous)
+        world.cacheKey = None
+        world.readLines = []
+        world.verseRow = {}
+        world.expanded = set()
+        world.readScroll = world.bookScroll = world.chapterScroll = 0
+        world.selectedVerse = None
+        indices = [idx for idx, _ in world.books]
+        world.bookIdx = indices.index(book) if book in indices else 0
+        if self.searchKind == "recovery":
+            self._clearModuleSearch()
+        if book not in indices or self.mode not in (world.readMode, world.chaptersMode):
+            self.mode = world.booksMode
+        else:
+            world.chapterCount = self.source.maxChapter(book)
+            world.chapterIdx = min(world.chapterIdx, world.chapterCount - 1)
+            if self.mode == world.readMode:
+                self._positionRecoveryVerse(verse)
+                if not world.verseRow and self.showCuv:
+                    self.showCuv = False
+                    self._positionRecoveryVerse(verse)
+                if not world.verseRow:
+                    self.mode = world.booksMode
+        if self.mode == world.booksMode:
+            world.selectedBookIndex = world.selectedChapter = None
+            world.chapterIdx = world.chapterCount = 0
+        self.statusMessage = f"已切換資料庫：{os.path.basename(target)}"
+
+    def _clearModuleSearch(self):
+        self.searchQuery = ""
+        self.searchInputText = ""
+        self.searchResults = []
+        self.searchScroll = 0
+        self.searchIdx = 0
+
     def _currentModuleId(self):
         if not self.strongBiblePath:
             return None
@@ -76,11 +159,7 @@ class ModuleMixin:
                     world.selectedBookIndex = None
                     world.selectedChapter = None
         if self.searchKind == "strong":
-            self.searchQuery = ""
-            self.searchInputText = ""
-            self.searchResults = []
-            self.searchScroll = 0
-            self.searchIdx = 0
+            self._clearModuleSearch()
             if self.mode in ("search_input", "search_results"):
                 self.mode = "strong_books"
         saved = ""

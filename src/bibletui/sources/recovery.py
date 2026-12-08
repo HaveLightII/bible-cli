@@ -3,23 +3,65 @@
 import os
 import sqlite3
 import sys
+from contextlib import closing
+from functools import cached_property
+from pathlib import Path
 
 from ..constants import zhLangs
+
+
+def openRecoveryDb(path):
+    uri = Path(path).absolute().as_uri() + "?mode=ro"
+    conn = sqlite3.connect(uri, uri=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        if not {"content", "book_name"} <= RecoverySource(conn).tables:
+            raise sqlite3.DatabaseError("請確認 content、book_name 資料表及其欄位")
+    except sqlite3.Error:
+        conn.close()
+        raise
+    return conn
+
+
+def isRecoveryDb(path):
+    try:
+        with closing(openRecoveryDb(path)):
+            return True
+    except (OSError, sqlite3.Error):
+        return False
 
 
 def connect(dbPath):
     if not os.path.exists(dbPath):
         sys.stderr.write(f"找不到資料庫檔案: {dbPath}\n")
         sys.exit(1)
-    conn = sqlite3.connect(dbPath)
-    conn.row_factory = sqlite3.Row
-    return conn
+    try:
+        return openRecoveryDb(dbPath)
+    except (OSError, sqlite3.Error) as e:
+        sys.stderr.write(f"無法讀取恢復本資料庫 {dbPath}：{e}\n")
+        sys.exit(1)
 
 
 class RecoverySource:
     def __init__(self, conn, lang="big5"):
         self.conn = conn
         self.lang = lang
+
+    @cached_property
+    def tables(self):
+        schema = {
+            "content": {"language", "book_index", "chapter", "section", "content"},
+            "book_name": {"language", "book_index", "name", "acronym_name"},
+            "outline": {"language", "book_index", "chapter", "section", "flag", "level", "outline"},
+            "footnote": {"language", "book_index", "chapter", "section", "location", "seq", "note"},
+            "book_intro": {"language", "book_index", "type", "intro"},
+        }
+        present = set()
+        for name, required in schema.items():
+            columns = {r[1].lower() for r in self.conn.execute(f"PRAGMA table_info({name})")}
+            if required <= columns:
+                present.add(name)
+        return present
 
     def resolveBook(self, name):
         name = name.strip()
@@ -74,6 +116,8 @@ class RecoverySource:
         return [(r["book_index"], r["name"]) for r in rows]
 
     def outlines(self, lang, bookIndex, chapter):
+        if "outline" not in self.tables:
+            return {}
         cur = self.conn.cursor()
         rows = cur.execute(
             "SELECT section, flag, level, outline FROM outline "
@@ -87,6 +131,8 @@ class RecoverySource:
         return bySection
 
     def footnotes(self, lang, bookIndex, chapter, section):
+        if "footnote" not in self.tables:
+            return []
         cur = self.conn.cursor()
         rows = cur.execute(
             "SELECT location, seq, note FROM footnote "
@@ -97,6 +143,8 @@ class RecoverySource:
         return rows
 
     def footnote(self, bookIndex, chapter, section, seq, lang=None):
+        if "footnote" not in self.tables:
+            return None
         lang = self.lang if lang is None else lang
         cur = self.conn.cursor()
         return cur.execute(
@@ -153,6 +201,8 @@ class RecoverySource:
         return results
 
     def intros(self, bookIndex, lang=None):
+        if "book_intro" not in self.tables:
+            return []
         lang = self.lang if lang is None else lang
         cur = self.conn.cursor()
         return cur.execute(

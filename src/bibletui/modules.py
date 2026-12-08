@@ -8,7 +8,8 @@ from dataclasses import dataclass
 
 from .config import getDefaultId
 from .paths import userDataDir
-from .resources import _sniffMybibleKind, preferredBibleFile, resourceSearchDirs
+from .resources import _sniffMybibleKind, isRecoveryDbName, preferredBibleFile, resourceSearchDirs
+from .sources.recovery import isRecoveryDb
 
 kindLabels = {"bible": "聖經模組", "dict": "Strong 字典", "recovery": "恢復本"}
 kindOrder = ("bible", "dict", "recovery")
@@ -43,7 +44,8 @@ class ModuleInfo:
         elif self.kind == "dict":
             keys.add(f"{self.id}.dct".lower())
         elif self.kind == "recovery":
-            keys.update({"bible.db", "bible", "recovery"})
+            name = os.path.basename(self.path).lower()
+            keys.update({name, os.path.splitext(name)[0]})
         return keys
 
     def coverage(self):
@@ -94,8 +96,9 @@ def _makeInfo(kind, ident, path, managed):
     except OSError:
         pass
     if kind == "recovery":
-        info.abbr = "恢復本"
-        info.description = "恢復本聖經資料庫（bible.db）"
+        if ident == "recovery":
+            info.abbr = "恢復本"
+            info.description = "恢復本聖經資料庫（bible.db）"
         return info
     d = readDetails(path)
     info.abbr = _text(d.get("abbreviation"))
@@ -123,8 +126,10 @@ def scanModules(dirs=None):
             lower = fname.lower()
             if not os.path.isfile(full):
                 continue
-            if lower == "bible.db":
-                kind, ident = "recovery", "recovery"
+            if isRecoveryDbName(fname):
+                if not isRecoveryDb(full):
+                    continue
+                kind, ident = "recovery", "recovery" if lower == "bible.db" else fname
             elif lower.endswith(_skipTypes) or not lower.endswith(".mybible"):
                 continue
             elif lower.endswith(".bbl.mybible"):

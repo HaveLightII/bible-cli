@@ -45,6 +45,7 @@ class NavigationMixin:
             snap[key] = val
         snap["recoveryWorld"] = self._snapshotWorld(self.recoveryWorld)
         snap["strongWorld"] = self._snapshotWorld(self.strongWorld)
+        snap["recoveryPath"] = self.recoveryPath
         return snap
 
     def _pushHistory(self):
@@ -54,6 +55,8 @@ class NavigationMixin:
         if not self.history:
             return False
         snap = self.history.pop()
+        if snap["recoveryPath"] != self.recoveryPath and not self._loadRecoveryDb(snap["recoveryPath"]):
+            return False
         for key, val in snap.items():
             if key == "recoveryWorld":
                 for k2, v2 in val.items():
@@ -146,11 +149,16 @@ class NavigationMixin:
         world.selectedChapter = chapter
         world.expanded = {section} if expand else set()
         self.mode = world.readMode
-        h, w = self.stdscr.getmaxyx()
+        self._positionRecoveryVerse(section)
+
+    def _positionRecoveryVerse(self, section):
+        world = self.recoveryWorld
+        _, w = self.stdscr.getmaxyx()
         w = max(1, w)
         world.readLines, world.verseRow = self._buildReadLines(w)
         world.cacheKey = (
-            bookIndex, chapter, self.showEn, self.showCuv, self.showOutline, frozenset(world.expanded),
+            world.selectedBookIndex, world.selectedChapter, self.showEn, self.showCuv,
+            self.showOutline, frozenset(world.expanded),
         )
         world.cacheW = w
         world.jumpToVerse(section)

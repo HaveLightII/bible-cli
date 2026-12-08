@@ -16,7 +16,11 @@ def _tuiMain(stdscr, curses_mod, dbPath, strongBiblePath, dictPath, initialMode)
         curses_mod, stdscr, conn,
         strongBiblePath=strongBiblePath, dictPath=dictPath, initialMode=initialMode,
     )
-    app.run()
+    try:
+        app.run()
+    finally:
+        if app.conn is not None:
+            app.conn.close()
 
 
 def runTui(dbPath, strongBiblePath=None, dictPath=None, initialMode="books"):

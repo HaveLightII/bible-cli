@@ -98,6 +98,18 @@ class TuiSmokeTests(fixtures.TempCase):
         self.assertIn("Eng/T", out)
         self.assertFalse(os.path.exists(os.path.join(self.dataDir, "config.json")))
 
+    def test_rEntersRecoveryThenCyclesInstalledDb(self):
+        self.makeAll()
+        other = os.path.join(self.files, "study.db")
+        fixtures.makeRecoveryDb(other)
+        p = self.run_(["data", "install", "--from-dir", self.files])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        code, out = self.drive(["--mode", "strong"], b"rrQ", "創世記")
+        self.assertEqual(code, 0, out[-400:])
+        self.assertIn("bible.db", out)
+        self.assertIn("study.db", out)
+        self.assertFalse(os.path.exists(os.path.join(self.dataDir, "config.json")))
+
 
 if __name__ == "__main__":
     unittest.main()

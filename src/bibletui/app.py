@@ -4,7 +4,7 @@ bible.py — 恢復本聖經 CLI / TUI 合一版
 
 用法：
     python3 bible.py                    # 不帶參數 -> 依偵測到的檔案自動判斷要開啟的介面
-    python3 bible.py --mode recovery    # 強制啟動恢復本 TUI（需 bible.db）
+    python3 bible.py --mode recovery    # 強制啟動恢復本 TUI（需相容的 .db）
     python3 bible.py --mode strong      # 強制啟動原文 Strong TUI 互動模式（需 .mybible）
     python3 bible.py --db X             # 指定資料庫路徑 -> 仍走上面的自動判斷邏輯
     python3 bible.py list [舊約|新約] [--source cuv|recovery]    # 帶子指令 -> 走 CLI
@@ -16,15 +16,15 @@ bible.py — 恢復本聖經 CLI / TUI 合一版
     python3 bible.py strong <G26|H157>                    # CLI：查單一 Strong 編號
 
 自動偵測（依序找使用者資料目錄、bible.py 所在資料夾、目前目錄）：
-    - 找到 bible.db -> 提供恢復本功能（list/read/search/intro/note，以及互動 TUI）。
+    - 找到恢復本格式的 .db -> 提供恢復本功能（list/read/search/intro/note，以及互動 TUI）。
     - 找到 *.dct.mybible -> 提供 Strong 字典查詢（strong 指令、原文模式的 w/s 指令）。
     - 找到 *.bbl.mybible（或內含 Bible 表的 .mybible）-> 提供原文 Strong 對照（orig 指令、
       原文模式的 b 指令）。
-    - 恢復本與原文 Strong 共用同一個 TUI 介面。若 bible.db 與 Strong 聖經模組同時存在，
+    - 恢復本與原文 Strong 共用同一個 TUI 介面。若相容的 .db 與 Strong 聖經模組同時存在，
       不帶子指令啟動時直接進入恢復本畫面，可在任一畫面按 s 切換到原文 Strong 畫面
-      （和合本），在原文 Strong 畫面則按 r 切回恢復本（搜尋輸入畫面除外），也可用
+      （和合本），按 r 切回恢復本，再按 r 輪替 .db（搜尋輸入畫面除外），也可用
       --mode 直接指定；已存設定 default_mode 優先於上述預設。只有 Strong 聖經模組、
-      沒有 bible.db 時，直接進入原文 Strong 畫面；CLI 未指定 --source 時同樣是有恢復本
+      沒有相容的 .db 時，直接進入原文 Strong 畫面；CLI 未指定 --source 時同樣是有恢復本
       用恢復本，否則用和合本。
     - 資料檔路徑優先序：命令列參數（--db、--dict、--strongbible）、環境變數
       （BIBLE_STRONG_DICT、BIBLE_STRONG_BIBLE）、已存設定（recovery_db_path、

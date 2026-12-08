@@ -4,7 +4,7 @@
 missingContentMsg = "此資料來源不含此內容"
 
 
-needRecoveryMsg = missingContentMsg + "（需要恢復本資料庫 bible.db）"
+needRecoveryMsg = missingContentMsg + "（需要恢復本格式的 .db 資料庫）"
 
 
 zhLangs = ("big5", "gb", "cuv_big5", "cuv_gb")

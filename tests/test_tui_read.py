@@ -1,7 +1,11 @@
+import os
+import sqlite3
+from contextlib import closing
 from unittest.mock import Mock, patch
 
 import fixtures
 from bibletui.sources.recovery import connect
+from bibletui.modules import scanModules
 from bibletui.tui.app import App
 from bibletui.tui.text import cwidth
 
@@ -111,3 +115,57 @@ class ReadPositionTests(fixtures.TempCase):
         self.assertEqual(self.app.strongWorld.readScroll, 0)
         self.app.handleKey("l")
         self.assertPosition(1, 1, 1, 1)
+
+    def test_rCyclesThroughExternalAndInstalledDbsAtCurrentVerse(self):
+        os.makedirs(self.dataDir)
+        other = os.path.join(self.dataDir, "另一版.db")
+        fixtures.makeRecoveryDb(other)
+        with closing(sqlite3.connect(other)) as conn:
+            conn.executescript("""
+                UPDATE book_name SET name='另一卷名' WHERE book_index=1 AND language='big5';
+                UPDATE content SET content='另一版經文' WHERE language='big5';
+                DROP TABLE outline;
+                DROP TABLE footnote;
+            """)
+        self.addCleanup(lambda: self.app.conn.close())
+        with patch("bibletui.tui.modules.scanModules", return_value=scanModules([self.dataDir])):
+            self.app._executeCommand("genesis 1 2")
+            self.app.handleKey("r")
+            self.assertEqual(self.app.mode, "read")
+            self.assertEqual(self.app._currentContextRef(), (1, 1, 2))
+            self.assertEqual(self.app.recoveryWorld.books[0][1], "另一卷名")
+            self.app.draw()
+            shown = [call.args[2] for call in self.screen.addstr.call_args_list]
+            self.assertTrue(any("另一版.db" in s for s in shown))
+            self.assertTrue(any("另一版經文" in s for s in shown))
+            self.app.handleKey("R")
+            self.assertTrue(os.path.samefile(self.app.recoveryPath, self.dbPath))
+            self.app.handleKey("b")
+            self.assertTrue(os.path.samefile(self.app.recoveryPath, other))
+            self.assertEqual(self.app._currentContextRef(), (1, 1, 2))
+            self.app.handleKey("s")
+            self.app.handleKey("r")
+            self.assertEqual(self.app.mode, "books")
+            self.assertTrue(os.path.samefile(self.app.recoveryPath, other))
+        self.assertFalse(os.path.exists(os.path.join(self.dataDir, "config.json")))
+
+    def test_rWithoutAnotherDbAndWithMissingBook(self):
+        with patch("bibletui.tui.modules.scanModules", return_value=[]):
+            self.app.handleKey("r")
+            self.assertIn("沒有其他", self.app.statusMessage)
+        self.app.handleKey("/")
+        self.app.handleKey("r")
+        self.assertEqual(self.app.searchInputText, "r")
+        self.app.handleKey(27)
+        self.app._executeCommand("genesis 1 1")
+        other = os.path.join(self.files, "partial.db")
+        fixtures.makeRecoveryDb(other)
+        with closing(sqlite3.connect(other)) as conn:
+            conn.executescript("DELETE FROM book_name WHERE book_index != 43;")
+        self.addCleanup(lambda: self.app.conn.close())
+        with patch("bibletui.tui.modules.scanModules", return_value=scanModules([self.files])):
+            self.app.handleKey("r")
+            self.assertEqual(self.app.mode, "books")
+            self.assertEqual(self.app.recoveryWorld.books, [(43, "約翰福音")])
+            self.app.handleKey("\n")
+            self.assertEqual(self.app.recoveryWorld.selectedBookIndex, 43)

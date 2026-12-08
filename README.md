@@ -1,8 +1,8 @@
 # bible-cli：聖經 CLI / TUI
 
-以指令 `bible`（Python 套件 `bibletui`）提供的聖經查詢工具，同時支援命令列（CLI）批次查詢與互動式終端機（TUI）瀏覽，並可對照原文 Strong 編號查字義。不需要額外安裝資料庫伺服器，僅依賴 sqlite 檔案（`bible.db`、MySword 的 `.mybible` 模組）運作。
+以指令 `bible`（Python 套件 `bibletui`）提供的聖經查詢工具，同時支援命令列（CLI）批次查詢與互動式終端機（TUI）瀏覽，並可對照原文 Strong 編號查字義。程式直接讀取 SQLite 檔案，支援恢復本格式的 `.db` 與 MySword 的 `.mybible` 模組。
 
-恢復本 `bible.db` 為選用：偵測到時預設使用恢復本；沒有時以和合本（`cuvt.bbl.mybible`）為預設，仍可閱讀、搜尋與查 Strong 字義，只是沒有大綱、註解、書卷簡介與英文對照。
+恢復本畫面可讀取 `bible.db`，也可讀取其他檔名的相容資料庫。自動偵測時優先使用 `bible.db`，其次是搜尋目錄中找到的相容 `.db`。只有 MySword 模組時，預設使用和合本（`cuvt.bbl.mybible`）。
 
 
 ## Features
@@ -10,7 +10,7 @@
 - 恢復本經文瀏覽：書卷／章／節查詢，含大綱、註解、英文對照、和合本正文切換
 - 和合本經文瀏覽與全文搜尋：不需要恢復本，CLI 以 `--source cuv|recovery` 選擇資料來源
 - 原文 Strong 編號對照：逐字標色顯示 Strong 編號，可查希臘文／希伯來文字義
-- 恢復本與原文 Strong 畫面可在 TUI 中以 `s` / `r` 即時切換，兩邊瀏覽狀態互不干擾；在 Strong 畫面再按 `s` 可依序輪替已安裝的聖經模組
+- 在 TUI 按 `r` 切到恢復本畫面，再按可輪替相容的 `.db` 資料庫。按 `s` 切到原文 Strong 畫面，再按可輪替 MySword 聖經模組。
 - 全文搜尋：支援多字串交集查詢、`--exclude` 差集查詢
 - 類 vim 的 `:` 指令模式，可直接輸入 `:創世記 1 1` 之類的參照跳轉
 - 滑鼠／觸控支援：點擊書卷、章節、經文展開註解、原文標色字查字義
@@ -26,7 +26,7 @@
 
 **核心套件：** `sqlite3`、`curses`（Windows 為 `windows-curses`）、`argparse`
 
-**資料來源：** `bible.db`（恢復本內容，選用）、MySword 格式的 `.dct.mybible`（Strong 字典）與 `.bbl.mybible`（含 Strong 編號的和合本）
+**資料來源** 包括恢復本格式的 `.db`（如 `bible.db`）、MySword 聖經模組 `.bbl.mybible` 與 Strong 字典 `.dct.mybible`。
 
 **本倉庫不附帶任何資料庫檔案。和合本請依「取得和合本」從 MySword 官方網站自行下載；Strong 字典請依下方「資料檔案」章節的連結下載；恢復本 `bible.db` 不提供下載，請依「取得恢復本資料庫」自行取得。使用前請確認符合各自的授權條款。**
 
@@ -43,7 +43,7 @@
 
 表格中的 SHA-256 是作者所用版本的雜湊，僅供參考；自行取得的檔案可能因來源或版本不同而不同，安裝時只會顯示警告，不會拒絕。若取得的 `bible.db` 是分割檔，可使用 `./bin/merge_db.sh` 合併。
 
-只有 `cuvt.bbl.mybible` 就能啟動；加上 `strong_lite.dct.mybible` 可查 Strong 字義；加上 `bible.db` 才有恢復本、大綱、註解、書卷簡介與英文對照。
+安裝一個相容的 `.db` 或一個 MySword 聖經模組就能開始閱讀。大綱、註解、書卷簡介與英文對照依目前 `.db` 收錄的內容顯示。若要在和合本查 Strong 字義，可一併安裝 `cuvt.bbl.mybible` 與 `strong_lite.dct.mybible`。
 
 `strong_lite.dct.mybible` 的版權聲明與散布條件記載於該檔 `details` 表的 `comments` 欄位（摘要見 [THIRD_PARTY_NOTICES.md](https://github.com/HaveLightII/bible-cli/blob/main/THIRD_PARTY_NOTICES.md)），使用與轉散布時請一併遵守。
 
@@ -55,20 +55,32 @@
 ```bash
   bible data install --from-dir ~/Downloads/bible-data
   bible data install --from-file cuvt.bbl.mybible.gz --from-file strong_lite.dct.mybible
+  bible data install --from-file 另一版本.db
 ```
 
-1：安裝資料夾第一層中的 `bible.db`、`*.bbl.mybible`、`*.dct.mybible`（含 `.gz`、`.zip`）  
-2：逐一指定檔案，可重複使用
+`--from-dir` 安裝資料夾第一層中的 `*.db`、`*.bbl.mybible`、`*.dct.mybible`（含 `.gz`、`.zip`）。`--from-file` 可重複使用以指定多個檔案。
 
 說明：
 
-- 不會連網；`.mybible` 檔會檢查資料表結構（和合本須含 `Bible` 表、Strong 字典須含 `dictionary` 表，`bible.db` 須含 `content`、`book_name`），SHA-256 與作者版本不同時只顯示警告
-- 可直接安裝 `.gz` 與 `.zip` 壓縮檔（MySword 網站兩種都有）；`.zip` 內每個 `.mybible` 檔各自安裝，只取檔名，不依壓縮檔內的路徑建立資料夾；都會先解壓縮到 `.part` 再驗證
-- 檔名是 `.gz` 但內容其實已是未壓縮的 SQLite 時（有些瀏覽器下載時會自動解壓縮卻保留 `.gz` 檔名），會直接當成 `.mybible` 安裝
+- 恢復本格式的 SQLite 資料庫需含 `content(language, book_index, chapter, section, content)` 與 `book_name(language, book_index, name, acronym_name)`。閱讀畫面使用 `language='big5'` 的書名與正文。大綱、註解和書卷簡介為選用資料表。
+- MySword 聖經模組須含 `Bible` 表，Strong 字典須含 `dictionary` 表。已知檔案的 SHA-256 與作者版本不同時會顯示提示。
+- 可直接安裝 `.gz` 與 `.zip` 壓縮檔。`.zip` 內的 `.mybible` 與 `.db` 檔各自解壓、驗證，再以檔名安裝到使用者資料目錄。
+- 有些瀏覽器下載時會自動解壓縮卻保留 `.gz` 檔名。安裝程式可辨識其中的 SQLite 資料，並依原本的 `.db` 或 `.mybible` 檔名安裝。
 - `.bbl.mybible` 內容必須是聖經模組、`.dct.mybible` 必須是字典，否則拒絕
 - 檔名比對忽略大小寫，並把底線視為點（雲端硬碟下載時常把 `cuvt.bbl.mybible` 改成 `cuvt_bbl.mybible`，安裝後會還原為正確檔名）
 - 目標已有相同內容的檔案時略過；內容不同時需加 `--force` 才會覆蓋
-- 安裝完成後可用 `bible data list` 查看已安裝的資料庫，`bible data` 查看偵測結果
+- 安裝完成後可用 `bible data list` 查看已安裝的資料庫，或用 `bible data` 查看偵測到的檔案路徑。
+
+### 輪替多個 .db 版本
+
+以下範例會安裝 `bible.db` 與 `研讀版.db`，保留各自的檔名，再開啟恢復本畫面。從本倉庫直接執行時，請將 `bible` 換成 `python3 bible.py`。
+
+```bash
+bible data install --from-file bible.db --from-file 研讀版.db
+bible --mode recovery
+```
+
+在書卷、章節或讀經畫面按 `r` 會換到下一個資料庫，最後一個之後會回到第一個。標題顯示目前的檔名。讀經時會保留同章同節的位置，缺少該節時會選取最接近的經節，缺少該章時會回到書卷清單。從 Strong 畫面按 `r` 會先回到目前的恢復本資料庫，再按才會輪替。輪替只影響本次執行。
 
 
 ### 取得和合本
@@ -93,7 +105,7 @@
 1. 在電腦安裝 Android 平台工具（adb），手機開啟開發人員選項與 USB 偵錯。
 2. 以 adb 取得應用程式私有目錄中的資料庫檔案（一般裝置需要 root 或應用程式允許備份）。
 3. 以 `sqlite3 bible.db ".tables"` 確認含有 `content`、`footnote`、`outline`、`book_intro`、`book_name` 等資料表。
-4. 將檔案命名為 `bible.db`，放進資料目錄（見下方「資料目錄與偵測順序」），或以 `bible data` 查看偵測結果。
+4. 用 `bible data install --from-file bible.db` 安裝。若檔名不同，請將指令中的 `bible.db` 換成實際路徑。
 
 請自行確認取得與使用方式符合該應用程式的使用條款與著作權規定。沒有 `bible.db` 時，程式仍可用和合本與 Strong 字典。
 
@@ -254,7 +266,7 @@ Windows 以 `pip` 或 `uv` 安裝時會自動安裝 `windows-curses`；從原始
 
 以下以安裝版的 `bible` 指令為例；從原始碼執行時，請把 `bible` 換成 `python3 bible.py`，也可用 `python3 -m bibletui`。
 
-`list`、`read`、`search` 預設使用恢復本（有 `bible.db` 時），沒有恢復本時自動改用和合本；也可用 `--source cuv|recovery` 明確指定，聖經模組可用 `--module 代號` 或 `--strongbible 路徑` 指定（見「多個聖經模組」）。
+`list`、`read`、`search` 預設使用偵測到的恢復本格式資料庫，也可用 `bible --db 另一版本.db read 創 1:1` 指定檔案。沒有相容的 `.db` 時會自動改用 MySword 聖經模組，可用 `--module 代號` 或 `--strongbible 路徑` 指定（見「多個聖經模組」）。
 
 列出書卷：
 
@@ -318,7 +330,8 @@ Windows 以 `pip` 或 `uv` 安裝時會自動安裝 `windows-curses`；從原始
 | `e` / `c` / `n` | 讀經畫面切換英文對照／和合本正文／大綱顯示 |
 | `y` | 複製目前經節 |
 | `/` | 全文搜尋 |
-| `s` / `r` | 切換到原文 Strong 畫面，已在該畫面時依序輪替已安裝的聖經模組（不改變預設）／切回恢復本畫面 |
+| `r` | 切到恢復本畫面，再按依序輪替相容的 `.db` 資料庫 |
+| `s` | 切到原文 Strong 畫面，再按依序輪替 MySword 聖經模組 |
 | `b` / `B` | 返回上一頁 |
 | `:` | 進入指令模式（類 vim，如 `:strong`、`:copy`、`:note`） |
 | `q` / `Q` | 離開程式（詢問後離開／直接離開） |

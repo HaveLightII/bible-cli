@@ -43,6 +43,8 @@ class App(NavigationMixin, ClipboardMixin, NotesMixin, DrawMixin, KeyMixin, Comm
         self.conn = conn
         self.hasDb = conn is not None
         self.source = RecoverySource(conn) if conn is not None else None
+        self.recoveryPath = conn.execute("PRAGMA database_list").fetchone()[2] if self.hasDb else None
+        self.initialRecoveryPath = self.recoveryPath
 
         self.strongBiblePath = strongBiblePath
         self.dictPath = dictPath
@@ -71,6 +73,7 @@ class App(NavigationMixin, ClipboardMixin, NotesMixin, DrawMixin, KeyMixin, Comm
             backKeys=(27,),
             supportsSearch=True,
         )
+        self._setRecoveryTitle()
         self.showEn = False
         self.showCuv = False
         self.showOutline = True

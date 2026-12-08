@@ -10,11 +10,7 @@ from ..render import (
     splitStrongVerse,
 )
 from ..sources.cuv import CuvSource
-from ..sources.recovery import (
-    bookDisplayName,
-    getFootnotes,
-    getOutlines,
-)
+from ..sources.recovery import bookDisplayName
 from ..sources.strongdict import StrongDictSource
 from .repl import _openSqliteSoft
 from .text import (
@@ -168,7 +164,7 @@ class DrawMixin:
         chapter = self.recoveryWorld.selectedChapter
         langPrimary = "cuv_big5" if self.showCuv else "big5"
         rows = self.source.chapterRows(bookIndex, chapter, langPrimary)
-        outlines = getOutlines(self.conn, langPrimary, bookIndex, chapter) if self.showOutline else {}
+        outlines = self.source.outlines(langPrimary, bookIndex, chapter) if self.showOutline else {}
         secondaryMap = {}
         if self.showEn:
             srows = self.source.chapterRows(bookIndex, chapter, "eng")
@@ -195,7 +191,7 @@ class DrawMixin:
                 indent = indentUnit * (o["level"] - 1)
                 for wl in plainWrap(indent + o["outline"], w - 1):
                     lines.append(Line([("".join(c for c, _ in wl), colorOutline | curses.A_BOLD, None)]))
-            fn = getFootnotes(self.conn, langPrimary, bookIndex, chapter, section) if fnEnabled else []
+            fn = self.source.footnotes(langPrimary, bookIndex, chapter, section) if fnEnabled else []
             fnPairs = [(f["location"], f["seq"]) for f in fn]
             chars = []
             content = r["content"]
@@ -254,7 +250,7 @@ class DrawMixin:
         if self.showCuv:
             flags.append("和合本")
         flagS = ("　[" + "／".join(flags) + "]") if flags else ""
-        title = f" {name} 第{world.selectedChapter}章{flagS}"
+        title = f" {name} 第{world.selectedChapter}章{world.chaptersTitleSuffix}{flagS}"
 
         cacheKey = (
             world.selectedBookIndex,
@@ -471,7 +467,7 @@ class DrawMixin:
         if self.hasStrongBible:
             lines.append("  s   快速切換到原文 Strong 畫面；已在該畫面時輪替已安裝的聖經模組")
         if self.hasDb:
-            lines.append("  r   快速切回恢復本畫面")
+            lines.append("  r   切回恢復本畫面，在書卷、章節或讀經畫面再按可輪替 .db 資料庫")
         if self.storageEnabled:
             lines.append("  o 或 O   開啟設定（同 :option）")
         lines.append("")

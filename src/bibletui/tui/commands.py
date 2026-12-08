@@ -23,11 +23,7 @@ class CommandMixin:
         self._pushHistory()
         if self.searchKind != kind:
             self.searchKind = kind
-            self.searchQuery = ""
-            self.searchInputText = ""
-            self.searchResults = []
-            self.searchScroll = 0
-            self.searchIdx = 0
+            self._clearModuleSearch()
         if self.searchQuery and self.searchResults:
             self.mode = "search_results"
         else:
