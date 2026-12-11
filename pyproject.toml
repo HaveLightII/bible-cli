@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bible-strong-tui"
-dynamic = ["version"]
-description = "聖經 CLI / TUI：恢復本、和合本與原文 Strong 對照"
+version = "0.3.0.post1"
+description = "此套件已更名為 bibletool。聖經 CLI / TUI，支援恢復本、和合本與原文 Strong 對照。"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -32,9 +32,6 @@ Issues = "https://github.com/HaveLightII/bible-cli/issues"
 
 [project.scripts]
 bible = "bibletui.cli:main"
-
-[tool.setuptools.dynamic]
-version = {attr = "bibletui.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]

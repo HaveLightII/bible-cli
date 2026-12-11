@@ -21,9 +21,9 @@ jobs:
       - name: Check tag matches package version
         run: |
           python - <<'PY'
-          import os, re, sys
-          text = open("src/bibletui/__init__.py", encoding="utf-8").read()
-          version = re.search(r'__version__ = "([^"]+)"', text).group(1)
+          import os, sys, tomllib
+          with open("pyproject.toml", "rb") as project:
+              version = tomllib.load(project)["project"]["version"]
           tag = os.environ["GITHUB_REF_NAME"]
           if tag != "v" + version:
               sys.exit("tag " + tag + " does not match version " + version)
