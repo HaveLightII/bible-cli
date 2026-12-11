@@ -1,6 +1,6 @@
 # bible-cli：聖經 CLI / TUI
 
-以指令 `bible`（Python 套件 `bibletui`）提供的聖經查詢工具，同時支援命令列（CLI）批次查詢與互動式終端機（TUI）瀏覽，並可對照原文 Strong 編號查字義。程式直接讀取 SQLite 檔案，支援恢復本格式的 `.db` 與 MySword 的 `.mybible` 模組。
+從 PyPI 安裝 `bibletool` 後，執行 `bible` 即可在命令列（CLI）批次查詢經文，或在互動式終端機（TUI）瀏覽經文、對照原文 Strong 編號查字義。程式直接讀取 SQLite 檔案，支援恢復本格式的 `.db` 與 MySword 的 `.mybible` 模組。[PyPI 套件頁](https://pypi.org/project/bibletool/)
 
 恢復本畫面可讀取 `bible.db`，也可讀取其他檔名的相容資料庫。自動偵測時優先使用 `bible.db`，其次是搜尋目錄中找到的相容 `.db`。只有 MySword 模組時，預設使用和合本（`cuvt.bbl.mybible`）。
 
@@ -194,10 +194,11 @@ bible --mode recovery
 
 ## Installation
 
-建議以 `uv tool` 從 PyPI 安裝 `bibletool`。安裝後執行 `bible`，Python 匯入名稱為 `bibletui`。
+建議以 `uv tool` 安裝，完成後用 `bible --version` 確認版本。Python 匯入名稱為 `bibletui`。
 
 ```bash
-  uv tool install bibletool
+uv tool install bibletool
+bible --version
 ```
 
 更新到最新版：
@@ -206,24 +207,24 @@ bible --mode recovery
   uv tool upgrade bibletool
 ```
 
-也可用 `pipx` 或 `pip`：
-
-```bash
-  pipx install bibletool
-  python3 -m pip install bibletool
-```
+也可選用 `pipx install bibletool`，或在 Python 虛擬環境執行 `python3 -m pip install bibletool`。
 
 ### 從舊套件 `bible-strong-tui` 遷移
 
-從 0.3.1 起，新版本以 `bibletool` 發布。兩個套件都提供 `bible` 指令，請依原安裝方式先移除舊套件，再安裝新套件。
+從 0.3.1 起，新版本以 `bibletool` 發布。兩個套件都提供 `bible` 指令。原先用 uv 安裝的使用者可執行以下指令，移除舊套件成功後會接著安裝新版。
+
+```bash
+uv tool uninstall bible-strong-tui && uv tool install bibletool
+```
+
+0.3.1 發布時已用正式 PyPI 套件實測上述指令，遷移後執行 `bible --version` 顯示 `bible 0.3.1`。若原先使用 pipx 或 pip，請沿用原安裝方式。
 
 | 原安裝方式 | 先移除 | 再安裝 |
 | --- | --- | --- |
-| uv | `uv tool uninstall bible-strong-tui` | `uv tool install bibletool` |
 | pipx | `pipx uninstall bible-strong-tui` | `pipx install bibletool` |
 | pip（同一個 Python 環境） | `python3 -m pip uninstall bible-strong-tui` | `python3 -m pip install bibletool` |
 
-完成後執行 `bible --version` 確認版本。新版會讀取原資料目錄中的經文、筆記、書籤與設定。若專案的依賴清單使用舊名稱，也請改為 `bibletool`。
+新版會讀取原資料目錄中的經文、筆記、書籤與設定。若專案的依賴清單使用舊名稱，也請改為 `bibletool`。[舊套件的遷移公告](https://pypi.org/project/bible-strong-tui/0.3.0.post1/)
 
 ### 從原始碼安裝或執行
 
@@ -366,6 +367,8 @@ Windows 以 `pip` 或 `uv` 安裝時會自動安裝 `windows-curses`；從原始
 ```
 
 GitHub Actions 會在 Linux、macOS、Windows 與 Python 3.10 至 3.14 上執行同一組測試（`.github/workflows/tests.yml`）。TUI 的煙霧測試使用偽終端機，只在 Linux 與 macOS 執行。
+
+PyPI 改名紀錄、發布驗證與下次發布前的待辦見 [HANDOFF.md](https://github.com/HaveLightII/bible-cli/blob/main/HANDOFF.md)。
 
 另有 `bin/baseline.sh` 與 `bin/equiv*.py`：前者以真實資料庫比對 CLI 輸出，需要自備三份資料庫，不納入 CI。
 
