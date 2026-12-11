@@ -194,24 +194,38 @@ bible --mode recovery
 
 ## Installation
 
-建議以 `uv tool` 從 PyPI 安裝，會建立 `bible` 指令。發行套件名為 `bible-strong-tui`（安裝後指令為 `bible`，程式匯入名稱為 `bibletui`）：
+建議以 `uv tool` 從 PyPI 安裝 `bibletool`。安裝後執行 `bible`，Python 匯入名稱為 `bibletui`。
 
 ```bash
-  uv tool install bible-strong-tui
+  uv tool install bibletool
 ```
 
 更新到最新版：
 
 ```bash
-  uv tool upgrade bible-strong-tui
+  uv tool upgrade bibletool
 ```
 
 也可用 `pipx` 或 `pip`：
 
 ```bash
-  pipx install bible-strong-tui
-  python3 -m pip install bible-strong-tui
+  pipx install bibletool
+  python3 -m pip install bibletool
 ```
+
+### 從舊套件 `bible-strong-tui` 遷移
+
+從 0.3.1 起，新版本以 `bibletool` 發布。兩個套件都提供 `bible` 指令，請依原安裝方式先移除舊套件，再安裝新套件。
+
+| 原安裝方式 | 先移除 | 再安裝 |
+| --- | --- | --- |
+| uv | `uv tool uninstall bible-strong-tui` | `uv tool install bibletool` |
+| pipx | `pipx uninstall bible-strong-tui` | `pipx install bibletool` |
+| pip（同一個 Python 環境） | `python3 -m pip uninstall bible-strong-tui` | `python3 -m pip install bibletool` |
+
+完成後執行 `bible --version` 確認版本。新版會讀取原資料目錄中的經文、筆記、書籤與設定。若專案的依賴清單使用舊名稱，也請改為 `bibletool`。
+
+### 從原始碼安裝或執行
 
 要安裝尚未發布的開發版，可直接從 GitHub 安裝：
 
@@ -219,7 +233,7 @@ bible --mode recovery
   uv tool install git+https://github.com/HaveLightII/bible-cli
 ```
 
-實測情形：PyPI 上的 0.2.0 已在 macOS 以 `uvx --from bible-strong-tui bible` 實測可執行；從 GitHub 以 `uv tool install` 安裝已在 Android Termux 實測。`pipx` 尚未實測。
+舊版 0.2.0 曾在 macOS 以 `uvx --from bible-strong-tui bible` 執行。從 GitHub 以 `uv tool install` 安裝也已在 Android Termux 實測。
 
 從原始碼執行（不安裝）：
 
