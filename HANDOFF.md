@@ -13,7 +13,7 @@
 
 - 維護者已用 `uv tool uninstall bible-strong-tui && uv tool install bibletool` 完成遷移，本機 `bible --version` 回報 `bible 0.3.1`。全新環境也已驗證 `bible --version` 與 `python -m bibletui --version`。
 - 隔離環境已用正式 PyPI 套件從 `0.3.0.post1` 遷移到 `0.3.1`。新版讀到同一份測試經文，原資料目錄的 `config.json` 內容一致。[使用者遷移步驟](https://github.com/HaveLightII/bible-cli#installation)
-- 本機 89 項測試通過。12 月 11 日 22:25（台北時間）查核 `6118a49` 時，GitHub 測試矩陣已有 13／15 組通過，macOS 的 Python 3.12、3.14 仍在排隊。後續推送的結果可從 `main` 測試紀錄查閱。[發布提交的測試](https://github.com/HaveLightII/bible-cli/actions/runs/48799683148) · [main 測試紀錄](https://github.com/HaveLightII/bible-cli/actions/workflows/tests.yml?query=branch%3Amain)
+- 本機 89 項測試通過。發布提交 `6118a49` 的 GitHub 測試矩陣有 13／15 組通過。macOS 的 Python 3.12、3.14 兩組因 GitHub 未能分配到託管執行機而取消，兩組都未執行測試，整體工作流程標記為失敗。[發布提交的測試](https://github.com/HaveLightII/bible-cli/actions/runs/48799683148) · [main 最新測試](https://github.com/HaveLightII/bible-cli/actions/workflows/tests.yml?query=branch%3Amain)
 
 ## 下次發布
 
