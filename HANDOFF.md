@@ -5,7 +5,7 @@
 - TUI 讀經畫面（恢復本與 Strong）按 `l` 或 `L` 進入邏輯檢視模式：以既有 text_view 顯示目前經節各註的命題判讀（P／A／C／H／N／X）、範圍、給定、另需、推論、限制、依據與定理位置，`j`／`k` 與翻頁鍵捲動，`b`／Esc 返回並保留閱讀位置（歷史堆疊）。查詢邏輯複用 `src/bibletui/logic/query.py`，已重構出 `propositionLines`／`noteLines`／`refLogicText` 供 CLI 與 TUI 共用，CLI 輸出不變。
 - 按鍵衝突處理：`l` 原為讀經畫面下一章（與右方向鍵重複），改配邏輯檢視，下一章保留右方向鍵 `→`；`L` 原未占用。章節清單的 `l` 右移選取不變。說明畫面（`?`）與 README 已標示 `l`／`L`。
 - extra 區隔維持：未裝 logic extra 時按 `l`／`L` 狀態列提示 `pip install "bibletool[logic]"`；未安裝邏輯庫時提示 `bible data install --from-file bible-logic-v5.db`；本節無紀錄或讀取失敗亦以狀態列提示，不崩潰。邏輯庫路徑解析與 CLI 一致（`BIBLE_LOGIC_DB`、使用者資料目錄、目前目錄）。
-- 測試：新增 `tests/test_logic.py` 的 `LogicTuiTests` 5 項（refLogicText、l／L 開啟與返回保留位置、缺庫提示、缺 extra 提示、無紀錄提示，用小型假邏輯庫）；既有 Strong 下一章測試改用右方向鍵。2026-12-23 依使用者指示 push（7c78079..a815b66）並發布 0.5.0（標籤 v0.5.0）：版本 bump 至 0.5.0，變更記於 CHANGELOG [0.5.0]。發布細節見本節末更新。
+- 測試：新增 `tests/test_logic.py` 的 `LogicTuiTests` 5 項（refLogicText、l／L 開啟與返回保留位置、缺庫提示、缺 extra 提示、無紀錄提示，用小型假邏輯庫）；既有 Strong 下一章測試改用右方向鍵。2026-12-23 依使用者指示 push（7c78079..a815b66）並發布 0.5.0（標籤 v0.5.0）：版本 bump 至 0.5.0，變更記於 CHANGELOG [0.5.0]。成品 bibletool-0.5.0-py3-none-any.whl（79,659 bytes，SHA-256 aae9d201b35e060572f8b444c90bc9ad8aff5d62be435557a06c4d1e7c4c4e13）與 bibletool-0.5.0.tar.gz（85,602 bytes，SHA-256 25cf83e00890dd96e7e4dc640853104d63bfb0234e0e212d39c3c6f6296d187f），twine check 通過，本機測試 100 項全過，隔離 venv 驗證預設安裝 bible logic 給提示（離開碼 2）、logic extra 可查邏輯庫。release workflow（run 51243843904）建置成功，Trusted Publisher 上傳仍失敗（專案未設定），改以裝置 uv 儲存的 PyPI 憑證 uv publish 上傳同一批本機成品，PyPI 公布大小與雜湊一致，requires_dist 含 logic extra。PyPI：https://pypi.org/project/bibletool/0.5.0/ 。裝置已更新至 0.5.0，pty 實測 TUI 創世記 1:1 按 l 進入邏輯檢視（顯示命題判讀與定理位置），b 返回、Q 離開正常，既有恢復本閱讀正常。
 
 ## 2026-12-23 邏輯庫查詢（logic extra）
 
