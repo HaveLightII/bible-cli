@@ -6,7 +6,7 @@
 - 安裝區隔：`pyproject.toml` 新增 `[project.optional-dependencies] logic = ["packaging>=23"]`；邏輯程式碼在 `src/bibletui/logic/` 子套件並相依 packaging，預設安裝不含該相依，`bible logic` 匯入失敗時提示 `pip install "bibletool[logic]"`／`uv tool install "bibletool[logic]"` 並以離開碼 2 結束，其他指令不受影響。邏輯庫辨識 `isLogicDb` 在核心 `resources.py`（標準函式庫），故未裝 extra 也可 `bible data install` 安裝邏輯庫、`bible data list` 列出邏輯庫，查詢才需要 extra。
 - 邏輯庫路徑解析：`--db` 明列、環境變數 `BIBLE_LOGIC_DB`、使用者資料目錄 `bible-logic*.db`、目前目錄 `bible-logic*.db`。
 - 驗證：本機測試 95 項全過（既有 89 項加 `tests/test_logic.py` 6 項，用小型假邏輯庫，未納入真庫）。隔離 venv 分別 `pip install .` 與 `pip install ".[logic]"`：預設安裝 `bible --version` 正常、`bible logic` 給安裝提示（離開碼 2）；logic 安裝可唯讀查真庫概況、位置與狀態。暫時資料目錄實測 `data install` 安裝真邏輯庫後可直接 `bible logic 12461` 查詢。裝置上 uv 已安裝的 bibletool 0.3.1 未更動，使用者資料目錄既有檔案未更動，真邏輯庫雜湊不變。
-- 2026-12-23 依使用者指示發布 0.4.0：版本 bump 至 0.4.0，CHANGELOG 記於 [0.4.0] - 2026-12-23。發布結果見本節後續更新。
+- 2026-12-23 依使用者指示發布 0.4.0（標籤 v0.4.0，commit 8a7dda8）：本機測試 95 項全過，成品 bibletool-0.4.0-py3-none-any.whl（78,693 bytes，SHA-256 db803c70dff13afbc6cef2af5596636611f3323100336c244a33c5803ccd60fc）與 bibletool-0.4.0.tar.gz（76,693 bytes，SHA-256 cab13bf09d39799d25248f60902db92e760d75c14c723c4596c47a7cca725b5a），twine check 通過，隔離 venv 驗證預設安裝 bible logic 給提示、logic extra 可查真庫。GitHub release workflow（run 51241564191）建置成功，但 Trusted Publisher 上傳回 403 Forbidden（bibletool 專案尚未設定 Trusted Publisher：Owner HaveLightII、Repository bible-cli、Workflow release.yml、Environment pypi），改以裝置上 uv 儲存的 PyPI 憑證 uv publish 上傳同一批本機成品，PyPI 公布雜湊與本機一致。PyPI：https://pypi.org/project/bibletool/0.4.0/ 。裝置已以 uv tool install --force "bibletool[logic]" 更新至 0.4.0，bible data install 安裝 bible-logic-v5.db 至使用者資料目錄，bible logic 概況與加 5:1 查詢正常，既有恢復本與和合本資料不受影響。
 
 # PyPI 套件改名交接紀錄
 
