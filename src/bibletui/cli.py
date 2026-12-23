@@ -72,6 +72,18 @@ from .storage import (
 __all__ = ["main"]
 
 
+def cmdLogic(args, _conn):
+    try:
+        from .logic.query import runLogic
+    except ImportError:
+        sys.stderr.write(
+            "邏輯庫查詢為選用功能，預設安裝不含。請安裝 logic extra：\n"
+            '  pip install "bibletool[logic]"\n'
+            '  uv tool install "bibletool[logic]"\n')
+        sys.exit(2)
+    runLogic(args)
+
+
 def cmdData(args, _conn):
     resources = resolveResources(args, _loadStoredSettingsDict())
     labels = (
@@ -140,7 +152,7 @@ def cmdDataList(args, _conn):
         if resources.get(k) and os.path.isfile(resources[k])
     }
     print(f"使用者資料目錄: {userDataDir()}")
-    for kind in ("bible", "dict", "recovery"):
+    for kind in ("bible", "dict", "recovery", "logic"):
         print(f"\n{kindLabels[kind]}:")
         group = [m for m in infos if m.kind == kind]
         if not group:
@@ -606,6 +618,20 @@ def buildParser():
     )
     pOrig.set_defaults(func=cmdOrig)
 
+    pLogic = sub.add_parser(
+        "logic", help="查詢恢復本註解邏輯庫（需 bibletool[logic] extra）")
+    pLogic.add_argument(
+        "target", nargs="*", metavar="目標",
+        help="經文位置（如 加 5:1）、註號 ID（如 12461）或命題號（如 12461.1）；不給則顯示概況")
+    pLogic.add_argument(
+        "--db", dest="logicDb", default=None,
+        help="邏輯庫路徑（預設依序找環境變數 BIBLE_LOGIC_DB、使用者資料目錄與目前目錄的 bible-logic*.db）")
+    pLogic.add_argument(
+        "--status", choices=list("PACHNX"), default=None,
+        help="依判讀狀態篩選：P 證明、A 反模型、C 相容、H 條件、N 無推導、X 嚴格衝突")
+    pLogic.add_argument("--limit", type=int, default=20, help="--status 列出筆數（預設 20）")
+    pLogic.set_defaults(func=cmdLogic)
+
     pData = sub.add_parser("data", help="顯示資料目錄與偵測到的資料庫；install 安裝資料檔")
     pData.set_defaults(func=cmdData)
     dataSub = pData.add_subparsers(dest="dataCmd")
@@ -779,8 +805,9 @@ def main():
     if getattr(args, "cmd", None) in (None, "list", "read", "search", "orig"):
         applyModuleOption(args)
 
+    topDb = args.db
     resources = resolveResources(args, _loadStoredSettingsDict())
-    args.db = resources["db"]
+    args.db = topDb if getattr(args, "cmd", None) == "logic" else resources["db"]
     if hasattr(args, "dict"):
         args.dict = resources["dict"]
     if hasattr(args, "strongbible"):
@@ -796,7 +823,7 @@ def main():
         launchInteractive(args, resources)
         return
 
-    if args.cmd in ("strong", "orig", "data"):
+    if args.cmd in ("strong", "orig", "data", "logic"):
         args.func(args, None)
         return
 

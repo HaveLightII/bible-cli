@@ -10,7 +10,7 @@ import zipfile
 import zlib
 from contextlib import closing
 
-from .resources import _sniffMybibleKind, isRecoveryDbName
+from .resources import _sniffMybibleKind, isLogicDb, isRecoveryDbName
 from .sources.recovery import isRecoveryDb
 
 knownDataFiles = {
@@ -208,6 +208,7 @@ def installOne(srcPath, destDir, force=False):
 
 def _installFrom(workPath, destName, known, destPath, force):
     destDir = os.path.dirname(destPath)
+    logicNote = ""
     if destName.lower().endswith(".mybible"):
         kind = _sniffMybibleKind(workPath)
         if kind is None:
@@ -219,13 +220,15 @@ def _installFrom(workPath, destName, known, destPath, force):
             return "error", f"{destName}: 內容不是聖經模組（.bbl）"
         if not known and lowerName.endswith(".dct.mybible") and kind != "dict":
             return "error", f"{destName}: 內容不是字典模組（.dct）"
+    elif isLogicDb(workPath):
+        logicNote = "（邏輯庫；查詢需 bibletool[logic] extra）"
     elif not isRecoveryDb(workPath):
         return "error", f"{destName}: 不是恢復本格式的資料庫（請確認 content、book_name 資料表及其欄位）"
 
     digest = sha256Of(workPath)
     if os.path.isfile(destPath) and sha256Of(destPath) == digest:
         return "skipped", f"{destName}: 已是相同內容，略過"
-    note = ""
+    note = logicNote
     if known and digest != knownDataFiles[known]["sha256"]:
         note = "（SHA-256 與作者版本不同）"
     if os.path.isfile(destPath) and not force:

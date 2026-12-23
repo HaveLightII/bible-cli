@@ -8,11 +8,11 @@ from dataclasses import dataclass
 
 from .config import getDefaultId
 from .paths import userDataDir
-from .resources import _sniffMybibleKind, isRecoveryDbName, preferredBibleFile, resourceSearchDirs
+from .resources import _sniffMybibleKind, isLogicDb, isRecoveryDbName, preferredBibleFile, resourceSearchDirs
 from .sources.recovery import isRecoveryDb
 
-kindLabels = {"bible": "聖經模組", "dict": "Strong 字典", "recovery": "恢復本"}
-kindOrder = ("bible", "dict", "recovery")
+kindLabels = {"bible": "聖經模組", "dict": "Strong 字典", "recovery": "恢復本", "logic": "邏輯庫"}
+kindOrder = ("bible", "dict", "recovery", "logic")
 _skipTypes = (".cmt.mybible", ".bok.mybible", ".jor.mybible")
 _idPattern = re.compile(r"\.(bbl|dct)$", re.I)
 
@@ -43,7 +43,7 @@ class ModuleInfo:
             keys.add(f"{self.id}.bbl".lower())
         elif self.kind == "dict":
             keys.add(f"{self.id}.dct".lower())
-        elif self.kind == "recovery":
+        elif self.kind in ("recovery", "logic"):
             name = os.path.basename(self.path).lower()
             keys.update({name, os.path.splitext(name)[0]})
         return keys
@@ -95,6 +95,9 @@ def _makeInfo(kind, ident, path, managed):
         info.size = os.path.getsize(path)
     except OSError:
         pass
+    if kind == "logic":
+        info.description = "恢復本註解邏輯庫（查詢需 bibletool[logic] extra）"
+        return info
     if kind == "recovery":
         if ident == "recovery":
             info.abbr = "恢復本"
@@ -127,9 +130,12 @@ def scanModules(dirs=None):
             if not os.path.isfile(full):
                 continue
             if isRecoveryDbName(fname):
-                if not isRecoveryDb(full):
+                if isLogicDb(full):
+                    kind, ident = "logic", os.path.splitext(fname)[0]
+                elif isRecoveryDb(full):
+                    kind, ident = "recovery", "recovery" if lower == "bible.db" else fname
+                else:
                     continue
-                kind, ident = "recovery", "recovery" if lower == "bible.db" else fname
             elif lower.endswith(_skipTypes) or not lower.endswith(".mybible"):
                 continue
             elif lower.endswith(".bbl.mybible"):
@@ -150,7 +156,7 @@ def scanModules(dirs=None):
     return found
 
 
-def findModule(query, infos, kinds=("bible", "dict", "recovery")):
+def findModule(query, infos, kinds=("bible", "dict", "recovery", "logic")):
     q = (query or "").strip().lower()
     pool = [m for m in infos if m.kind in kinds]
     exact = [m for m in pool if m.id.lower() == q]

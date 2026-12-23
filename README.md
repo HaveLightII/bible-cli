@@ -15,6 +15,7 @@
 - 類 vim 的 `:` 指令模式，可直接輸入 `:創世記 1 1` 之類的參照跳轉
 - 滑鼠／觸控支援：點擊書卷、章節、經文展開註解、原文標色字查字義
 - 資料檔案安裝指令 `bible data install`：驗證資料表結構後安裝到使用者資料目錄，不連網，可直接安裝 MySword 的 `.gz` 與 `.zip` 壓縮檔
+- 選用的邏輯庫查詢 `bible logic`（需 `bibletool[logic]` extra，預設安裝不含）：依經文位置、註號或判讀狀態查恢復本註解的命題判讀、定理與相依
 - 多個 MySword 聖經模組並存：`bible data list` 查看、`bible data use` 切換預設、`bible data uninstall` 移除；CLI 用 `--module` 臨時指定，TUI 用 `:module` 切換
 - 選用的筆記／書籤／串珠功能（需執行 `:setup-storage` 啟用，才會在使用者資料目錄建立本機資料庫）
 - 同時相容 Linux / macOS / Windows（Windows 需另外安裝 `windows-curses`）
@@ -259,6 +260,30 @@ Windows 以 `pip` 或 `uv` 安裝時會自動安裝 `windows-curses`；從原始
 未安裝時程式會自動偵測並提示安裝方式，退回可用的 CLI 說明，不會直接崩潰。
 
 安裝後請先安裝資料檔案（見上方「安裝資料檔案」）；找不到任何資料庫時，程式會印出提示並以離開碼 1 結束。
+
+
+### 邏輯庫查詢（選用，logic extra）
+
+`bible logic` 查詢恢復本註解邏輯庫（如 `bible-logic-v5.db`：逐註命題判讀、Lean 定理位置與相依關係，不含原註本文）。此功能為選用 extra，預設安裝不含；未安裝時執行 `bible logic` 會提示安裝方式，其他指令不受影響。
+
+```bash
+pip install "bibletool[logic]"
+uv tool install "bibletool[logic]"
+```
+
+邏輯庫檔案本身可用既有指令安裝（未裝 extra 也可先安裝，查詢時才需要 extra），安裝後 `bible data list` 會列出邏輯庫：
+
+```bash
+bible data install --from-file bible-logic-v5.db
+bible logic
+bible logic 加 5:1
+bible logic 12461
+bible logic 12461.1
+bible logic --status X --limit 20
+bible logic --db /path/to/bible-logic-v5.db 加 5:1
+```
+
+不帶目標顯示概況（註數、命題判讀分布、定理與相依數量）；目標可為經文位置、註號 ID 或命題號；`--status` 依判讀狀態篩選（P 證明、A 反模型、C 相容、H 條件、N 無推導、X 嚴格衝突）。邏輯庫路徑解析順序：`--db` 明列、環境變數 `BIBLE_LOGIC_DB`、使用者資料目錄的 `bible-logic*.db`、目前目錄的 `bible-logic*.db`。
 
 
 ## Run

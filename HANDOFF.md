@@ -1,3 +1,13 @@
+# 邏輯庫查詢功能交接紀錄
+
+## 2026-12-23 邏輯庫查詢（logic extra）
+
+- 新增選用功能 `bible logic`：查詢恢復本註解邏輯庫（如 recovery 專案的 `bible-logic-v5.db`，43,220,992 bytes，SHA-256 `5dcfa09ec2d471be6d78cd1867f0179b75d31a2e8f7e115b0dafd3e0fdb1ff36`；15,793 則註、30,347 項命題、27,592 條定理，不含原註本文）。支援概況、經文位置（`bible logic 加 5:1`）、註號 ID、命題號與 `--status P/A/C/H/N/X` 篩選，輸出命題判讀、定理位置、相依與限制。
+- 安裝區隔：`pyproject.toml` 新增 `[project.optional-dependencies] logic = ["packaging>=23"]`；邏輯程式碼在 `src/bibletui/logic/` 子套件並相依 packaging，預設安裝不含該相依，`bible logic` 匯入失敗時提示 `pip install "bibletool[logic]"`／`uv tool install "bibletool[logic]"` 並以離開碼 2 結束，其他指令不受影響。邏輯庫辨識 `isLogicDb` 在核心 `resources.py`（標準函式庫），故未裝 extra 也可 `bible data install` 安裝邏輯庫、`bible data list` 列出邏輯庫，查詢才需要 extra。
+- 邏輯庫路徑解析：`--db` 明列、環境變數 `BIBLE_LOGIC_DB`、使用者資料目錄 `bible-logic*.db`、目前目錄 `bible-logic*.db`。
+- 驗證：本機測試 95 項全過（既有 89 項加 `tests/test_logic.py` 6 項，用小型假邏輯庫，未納入真庫）。隔離 venv 分別 `pip install .` 與 `pip install ".[logic]"`：預設安裝 `bible --version` 正常、`bible logic` 給安裝提示（離開碼 2）；logic 安裝可唯讀查真庫概況、位置與狀態。暫時資料目錄實測 `data install` 安裝真邏輯庫後可直接 `bible logic 12461` 查詢。裝置上 uv 已安裝的 bibletool 0.3.1 未更動，使用者資料目錄既有檔案未更動，真邏輯庫雜湊不變。
+- 版本號未 bump（仍 0.3.1），變更記於 CHANGELOG Unreleased；本機 commit，未 push、未發布、未上傳 PyPI。發布（版本 bump、標籤、PyPI）待使用者指示。
+
 # PyPI 套件改名交接紀錄
 
 ## 2026-12-11 發布狀態

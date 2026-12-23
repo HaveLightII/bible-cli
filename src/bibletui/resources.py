@@ -9,6 +9,24 @@ from .paths import scriptDir, userDataDir
 from .sources.recovery import isRecoveryDb
 
 preferredBibleFile = "cuvt.bbl.mybible"
+logicDbTables = ("note", "proposition", "theorem", "dependency", "info")
+
+
+def isLogicDb(path):
+    """恢復本註解邏輯庫辨識：命題、定理與相依資料表齊全，且非恢復本經文格式。"""
+    try:
+        with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as c:
+            tables = {
+                r[0] for r in c.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()
+            }
+            if not all(t in tables for t in logicDbTables):
+                return False
+            cols = {r[1] for r in c.execute("PRAGMA table_info(proposition)")}
+            return {"pid", "id", "claim", "result", "theorem"} <= cols
+    except sqlite3.Error:
+        return False
 moduleSuffix = {"bible": ".bbl.mybible", "dict": ".dct.mybible"}
 
 

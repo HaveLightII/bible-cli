@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 選用的邏輯庫查詢 `bible logic`，以 `pip install "bibletool[logic]"` 或 `uv tool install "bibletool[logic]"` 安裝，預設安裝不含。支援概況、經文位置、註號 ID、命題號與判讀狀態（P／A／C／H／N／X）查詢。`bible data install` 可辨識並安裝邏輯庫，`bible data list` 會列出邏輯庫；未裝 extra 時查詢會提示安裝方式。
+
 ## [0.3.1] - 2026-12-11
 
 ### 變更

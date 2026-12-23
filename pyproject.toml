@@ -25,6 +25,9 @@ dependencies = [
     'windows-curses; sys_platform == "win32"',
 ]
 
+[project.optional-dependencies]
+logic = ["packaging>=23"]
+
 [project.urls]
 Repository = "https://github.com/HaveLightII/bible-cli"
 Changelog = "https://github.com/HaveLightII/bible-cli/blob/main/CHANGELOG.md"
