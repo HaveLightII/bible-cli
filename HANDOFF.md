@@ -3,7 +3,7 @@
 ## 2026-12-23 TUI 邏輯檢視窄寬排版修正（0.5.1）
 
 - 使用者以手機終端機截圖（窄寬約 40 欄）回報排版問題：標題列截斷、欄位續行頂格、定理名與路徑擠同一行任意斷行、命題間無分隔。修正：`src/bibletui/tui/text.py` 新增 `textWidth`／`wrapHanging`（東亞寬字元寬度 2、懸掛縮排）；`src/bibletui/logic/query.py` 改為結構化資料加寬度感知呈現（`refLogicView`／`formatLogicView`／`formatLogicTitle`），標題窄寬縮寫為「邏輯檢視 創 1:1 · 4註 · b返回」、命題標題與主張分行、欄位續行對齊內容起始欄、定理短名與路徑分行（窄寬只顯示檔名:行號，寬寬顯示完整名稱與 `logic/` 路徑）、命題間空行、註間分隔線。TUI text_view 支援 formatter 依終端寬度重排（resize 亦然），一般文字檢視同步採懸掛縮排。CLI `bible logic` 同步相同排版並依終端寬度折行。
-- 驗證：新增測試 3 項（40／80／120 欄格式化寬度與縮排、wrapHanging、窄寬 draw 標題與行寬），全部 103 項全過。tmux 以 40／80／120 欄、暫時資料目錄、`BIBLE_LOGIC_DB` 指向真庫唯讀實測創世記 1:1 邏輯檢視：標題完整、續行對齊、定理分行、空行分隔皆正確，`b` 返回、`Q` 離開正常。2026-12-23 依使用者指示 push（7f0c7b1..8a4dac1）並發布 0.5.1，詳見本節後續紀錄。
+- 驗證：新增測試 3 項（40／80／120 欄格式化寬度與縮排、wrapHanging、窄寬 draw 標題與行寬），全部 103 項全過。tmux 以 40／80／120 欄、暫時資料目錄、`BIBLE_LOGIC_DB` 指向真庫唯讀實測創世記 1:1 邏輯檢視：標題完整、續行對齊、定理分行、空行分隔皆正確，`b` 返回、`Q` 離開正常。2026-12-23 依使用者指示 push（7f0c7b1..8a4dac1）並發布 0.5.1（標籤 v0.5.1，版本提交 f70fab1）：本機測試 103 項全過，成品 bibletool-0.5.1-py3-none-any.whl（81,026 bytes，SHA-256 f34c3a93b498bdd31cfec1499a6a2e36d7441c1bb8b66784b374783100a6e2ba）與 bibletool-0.5.1.tar.gz（87,750 bytes，SHA-256 bd7f8e265171fd1ee0e6dd44c23090941f1e1e81aecbf319268ffbba76eff54e），twine check 通過，隔離 venv 驗證預設安裝 bible logic 給提示（離開碼 2）、logic extra 可查邏輯庫。release workflow（run 51247275095）建置成功，Trusted Publisher 上傳仍失敗（專案未設定），改以裝置 uv 儲存的 PyPI 憑證 uv publish 上傳同一批本機成品，PyPI 公布大小與雜湊一致，requires_dist 含 logic extra。PyPI：https://pypi.org/project/bibletool/0.5.1/ 。裝置已更新至 0.5.1（uv 索引傳播延遲，首次安裝仍取得 0.5.0，--refresh 指定 0.5.1 後成功），tmux 40 欄實測 TUI 創世記 1:1 按 l 進入邏輯檢視：標題「邏輯檢視 創 1:1 · 4註 · b返回」完整、續行懸掛縮排對齊、定理短名與檔名分行，b 返回、Q 離開正常，既有恢復本閱讀正常。
 
 ## 2026-12-23 TUI 邏輯檢視（l／L）
 
