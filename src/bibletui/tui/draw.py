@@ -460,6 +460,7 @@ class DrawMixin:
         lines.append("  讀經畫面 ←→ 切換上下章；e 英文對照；c 恢復本／和合本；n 大綱")
         lines.append("  章節列右側顯示可見經節範圍、括號內的目前節數，以及本章總節數")
         lines.append("  恢復本點擊經文或按 Enter 可展開／收合目前經節的註解")
+        lines.append("  l 或 L   邏輯檢視：目前經節各註的命題判讀與定理（需 bibletool[logic] 與邏輯庫）")
         lines.append("  y   複製目前經節　　/   搜尋全經文")
         lines.append("  b 或 B   返回上一頁（含畫面／模式切換的完整紀錄）")
         lines.append("  q   離開程式（詢問 y/n）　　Q   直接離開程式")

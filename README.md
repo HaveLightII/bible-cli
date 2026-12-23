@@ -15,7 +15,7 @@
 - 類 vim 的 `:` 指令模式，可直接輸入 `:創世記 1 1` 之類的參照跳轉
 - 滑鼠／觸控支援：點擊書卷、章節、經文展開註解、原文標色字查字義
 - 資料檔案安裝指令 `bible data install`：驗證資料表結構後安裝到使用者資料目錄，不連網，可直接安裝 MySword 的 `.gz` 與 `.zip` 壓縮檔
-- 選用的邏輯庫查詢 `bible logic`（需 `bibletool[logic]` extra，預設安裝不含）：依經文位置、註號或判讀狀態查恢復本註解的命題判讀、定理與相依
+- 選用的邏輯庫查詢 `bible logic`（需 `bibletool[logic]` extra，預設安裝不含）：依經文位置、註號或判讀狀態查恢復本註解的命題判讀、定理與相依；TUI 讀經畫面按 `l`／`L` 開啟目前經節的邏輯檢視
 - 多個 MySword 聖經模組並存：`bible data list` 查看、`bible data use` 切換預設、`bible data uninstall` 移除；CLI 用 `--module` 臨時指定，TUI 用 `:module` 切換
 - 選用的筆記／書籤／串珠功能（需執行 `:setup-storage` 啟用，才會在使用者資料目錄建立本機資料庫）
 - 同時相容 Linux / macOS / Windows（Windows 需另外安裝 `windows-curses`）
@@ -284,6 +284,8 @@ bible logic --db /path/to/bible-logic-v5.db 加 5:1
 ```
 
 不帶目標顯示概況（註數、命題判讀分布、定理與相依數量）；目標可為經文位置、註號 ID 或命題號；`--status` 依判讀狀態篩選（P 證明、A 反模型、C 相容、H 條件、N 無推導、X 嚴格衝突）。邏輯庫路徑解析順序：`--db` 明列、環境變數 `BIBLE_LOGIC_DB`、使用者資料目錄的 `bible-logic*.db`、目前目錄的 `bible-logic*.db`。
+
+TUI 中在讀經畫面（恢復本或 Strong）按 `l` 或 `L` 進入邏輯檢視模式，顯示目前經節各註的命題判讀（P／A／C／H／N／X）、範圍、給定、另需、推論、限制、依據與定理位置；`j`／`k`、PageUp／PageDown、Space 捲動，`b`／Esc 返回並保留閱讀位置。未安裝 logic extra 或邏輯庫時，狀態列會提示安裝方式，其他功能不受影響。原 `l` 的下一章功能改由右方向鍵 `→` 承擔（`h`／`←` 為上一章）。
 
 
 ## Run

@@ -113,7 +113,7 @@ class ReadPositionTests(fixtures.TempCase):
         self.assertPosition(1, 2, 2, 2)
         self.assertEqual(self.app._currentContextRef()[2], 2)
         self.assertEqual(self.app.strongWorld.readScroll, 0)
-        self.app.handleKey("l")
+        self.app.handleKey(self.curses.KEY_RIGHT)
         self.assertPosition(1, 1, 1, 1)
 
     def test_rCyclesThroughExternalAndInstalledDbsAtCurrentVerse(self):

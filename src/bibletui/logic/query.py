@@ -38,45 +38,75 @@ def connectLogic(path):
     return conn
 
 
-def printProposition(conn, row):
+def propositionLines(conn, row):
     pid, claim, voice, scope, given, extra, rule, result, theorem, confidence, limit = row
     code = resultCodes.get(result, "?")
-    print(f"〔{pid}　{code} {result}　{voice}　把握度{confidence}〕{claim}")
-    print(f"  範圍　{scope}")
-    print(f"  給定　{given}")
+    lines = [f"〔{pid}　{code} {result}　{voice}　把握度{confidence}〕{claim}",
+             f"  範圍　{scope}", f"  給定　{given}"]
     if extra and extra != "-":
-        print(f"  另需　{extra}")
-    print(f"  推論　{rule}")
-    print(f"  限制　{limit}")
+        lines.append(f"  另需　{extra}")
+    lines.append(f"  推論　{rule}")
+    lines.append(f"  限制　{limit}")
     deps = [r[0] for r in conn.execute(
         "SELECT src FROM dependency WHERE dst=? ORDER BY src", (pid,))]
     if deps:
-        print(f"  依據　{'、'.join(deps)}")
+        lines.append(f"  依據　{'、'.join(deps)}")
     if theorem:
         t = conn.execute(
             "SELECT source, line FROM theorem WHERE name=?", (theorem,)).fetchone()
         loc = f"　logic/{t[0]}:{t[1]}" if t else ""
-        print(f"  定理　{theorem}{loc}")
+        lines.append(f"  定理　{theorem}{loc}")
+    return lines
+
+
+def printProposition(conn, row):
+    for line in propositionLines(conn, row):
+        print(line)
 
 
 propCols = ("pid, claim, voice, scope, explicit, implicit, rule, result, "
             "theorem, confidence, limitation")
 
 
-def printNote(conn, noteId):
+def noteLines(conn, noteId):
     row = conn.execute("SELECT ref FROM note WHERE id=?", (noteId,)).fetchone()
     if not row:
-        print(f"查無原註 ID {noteId}")
-        return False
-    print(f"\n{row[0]}　ID {noteId}")
+        return None
+    lines = [f"{row[0]}　ID {noteId}"]
     rows = conn.execute(
         f"SELECT {propCols} FROM proposition WHERE id=? ORDER BY ordinal",
         (noteId,)).fetchall()
     if not rows:
-        print("  （無命題紀錄）")
+        lines.append("  （無命題紀錄）")
     for r in rows:
-        printProposition(conn, r)
+        lines.extend(propositionLines(conn, r))
+    return lines
+
+
+def printNote(conn, noteId):
+    lines = noteLines(conn, noteId)
+    if lines is None:
+        print(f"查無原註 ID {noteId}")
+        return False
+    print()
+    for line in lines:
+        print(line)
     return True
+
+
+def refLogicText(conn, book, chapter, verse):
+    ids = [r[0] for r in conn.execute(
+        "SELECT id FROM note WHERE book=? AND chapter=? AND verse=? ORDER BY seq",
+        (book, chapter, verse))]
+    if not ids:
+        return None
+    blocks = []
+    for noteId in ids:
+        lines = noteLines(conn, noteId)
+        if lines:
+            blocks.append("\n".join(lines))
+    title = f"邏輯檢視 {zhBookNames[book - 1]} {chapter}:{verse}（{len(ids)} 則註，b/Esc 返回）"
+    return title, "\n\n".join(blocks)
 
 
 def printOverview(conn, path):
@@ -162,15 +192,12 @@ def runLogic(args):
         ref = parseRef(targets)
         if ref:
             book, chapter, verse = ref
-            ids = [r[0] for r in conn.execute(
-                "SELECT id FROM note WHERE book=? AND chapter=? AND verse=? ORDER BY seq",
-                (book, chapter, verse))]
-            if not ids:
+            found = refLogicText(conn, book, chapter, verse)
+            if not found:
                 sys.stderr.write(
                     f"查無 {zhBookNames[book - 1]} {chapter}:{verse} 的註解紀錄\n")
                 sys.exit(1)
-            for noteId in ids:
-                printNote(conn, noteId)
+            print(found[1])
             return
         found = False
         for target in targets:

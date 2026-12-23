@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import sys
 import unittest
 from unittest import mock
 
@@ -103,6 +104,74 @@ class LogicDbTests(fixtures.TempCase):
         r = self.run_(["logic"])
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("命題 2 項", r.stdout)
+
+
+class LogicTuiTests(fixtures.TempCase):
+    def setUp(self):
+        super().setUp()
+        self.makeAll()
+        self.logicPath = os.path.join(self.files, "bible-logic-v9.db")
+        makeLogicDb(self.logicPath)
+        from bibletui.sources.recovery import connect
+        from bibletui.tui.app import App
+        self.screen = mock.Mock()
+        self.screen.getmaxyx.return_value = (30, 100)
+        self.curses = mock.Mock(COLS=100, A_BOLD=256, BUTTON1_CLICKED=1,
+                                BUTTON1_PRESSED=2, BUTTON1_DOUBLE_CLICKED=4,
+                                BUTTON4_PRESSED=8, BUTTON5_PRESSED=16)
+        self.curses.color_pair.return_value = 0
+        conn = connect(self.dbPath)
+        self.addCleanup(conn.close)
+        with mock.patch.object(App, "_detectStorage"):
+            self.app = App(self.curses, self.screen, conn, self.cuvPath, self.dictPath)
+        self.app._executeCommand("genesis 1 1")
+
+    def test_refLogicText(self):
+        conn = logicQuery.connectLogic(self.logicPath)
+        try:
+            title, body = logicQuery.refLogicText(conn, 1, 1, 1)
+            self.assertIn("邏輯檢視 創世記 1:1", title)
+            self.assertIn("測試命題乙", body)
+            self.assertIn("另需　另需乙", body)
+            self.assertIsNone(logicQuery.refLogicText(conn, 1, 1, 2))
+        finally:
+            conn.close()
+
+    def test_lAndLOpenLogicViewAndBackKeepsPosition(self):
+        with mock.patch.dict(os.environ, {"BIBLE_LOGIC_DB": self.logicPath}):
+            for key in ("l", "L"):
+                self.app.handleKey(key)
+                self.assertEqual(self.app.mode, "text_view")
+                self.assertIn("邏輯檢視", self.app._textViewTitle)
+                self.assertIn("測試命題乙", self.app._textViewRaw)
+                self.app.draw()
+                self.app.handleKey("j")
+                self.assertEqual(self.app._textViewScroll, 1)
+                self.app.handleKey("b")
+                self.assertEqual(self.app.mode, "read")
+                self.assertEqual(self.app._currentContextRef(), (1, 1, 1))
+
+    def test_missingDbPrompts(self):
+        with mock.patch.dict(os.environ, {"BIBLE_LOGIC_DB": ""}), \
+                mock.patch.object(logicQuery, "userDataDir", return_value=self.tmp), \
+                mock.patch("os.getcwd", return_value=self.tmp):
+            self.app.handleKey("l")
+        self.assertEqual(self.app.mode, "read")
+        self.assertIn("找不到邏輯庫", self.app.statusMessage)
+        self.assertIn("data install", self.app.statusMessage)
+
+    def test_missingExtraPrompts(self):
+        with mock.patch.dict(sys.modules, {"bibletui.logic.query": None}):
+            self.app.handleKey("L")
+        self.assertEqual(self.app.mode, "read")
+        self.assertIn('bibletool[logic]', self.app.statusMessage)
+
+    def test_noRecordPrompts(self):
+        self.app._executeCommand("genesis 1 2")
+        with mock.patch.dict(os.environ, {"BIBLE_LOGIC_DB": self.logicPath}):
+            self.app.handleKey("l")
+        self.assertEqual(self.app.mode, "read")
+        self.assertIn("無註解紀錄", self.app.statusMessage)
 
 
 if __name__ == "__main__":

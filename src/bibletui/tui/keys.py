@@ -354,7 +354,9 @@ class KeyMixin:
                 world.selectedVerse = None
                 world.readScroll = 0
                 world.expanded = set()
-        elif ch in (curses.KEY_RIGHT, ord("l")):
+        elif ch in (ord("l"), ord("L")):
+            self._openLogicView(world)
+        elif ch == curses.KEY_RIGHT:
             if world.selectedChapter < world.chapterCount:
                 world.selectedChapter += 1
                 world.selectedVerse = None
@@ -382,6 +384,36 @@ class KeyMixin:
         elif ch in (27, curses.KEY_BACKSPACE, 127, 8):
             self._goBack()
         return True
+
+    def _openLogicView(self, world):
+        try:
+            from ..logic.query import connectLogic, refLogicText, resolveLogicDb
+        except ImportError:
+            self.statusMessage = '邏輯檢視需 logic extra：pip install "bibletool[logic]"'
+            return
+        path = resolveLogicDb()
+        if not path:
+            self.statusMessage = "找不到邏輯庫：bible data install --from-file bible-logic-v5.db"
+            return
+        verse = world.currentVerse()
+        if verse is None or world.selectedBookIndex is None or world.selectedChapter is None:
+            self.statusMessage = "目前沒有可檢視邏輯分析的經節"
+            return
+        try:
+            conn = connectLogic(path)
+            try:
+                found = refLogicText(conn, world.selectedBookIndex,
+                                     world.selectedChapter, verse)
+            finally:
+                conn.close()
+        except Exception:
+            self.statusMessage = "邏輯庫讀取失敗，請確認 bible-logic*.db 完整"
+            return
+        if not found:
+            self.statusMessage = "本節在邏輯庫中無註解紀錄"
+            return
+        title, body = found
+        self._openTextView(title, body)
 
     def _keySearchInput(self, ch):
         curses = self.curses
