@@ -3,12 +3,14 @@
 import glob
 import os
 import re
+import shutil
 import sqlite3
 import sys
 from contextlib import closing
 
 from . import Version
-from ..books import resolveAnyBookName, zhBookNames
+from ..books import bookAliasZh, resolveAnyBookName, zhBookNames
+from ..tui.text import fitWidth, textWidth, wrapHanging
 from ..paths import launchCommand, userDataDir
 from ..resources import isLogicDb
 
@@ -38,29 +40,61 @@ def connectLogic(path):
     return conn
 
 
-def propositionLines(conn, row):
-    pid, claim, voice, scope, given, extra, rule, result, theorem, confidence, limit = row
-    code = resultCodes.get(result, "?")
-    lines = [f"〔{pid}　{code} {result}　{voice}　把握度{confidence}〕{claim}",
-             f"  範圍　{scope}", f"  給定　{given}"]
-    if extra and extra != "-":
-        lines.append(f"  另需　{extra}")
-    lines.append(f"  推論　{rule}")
-    lines.append(f"  限制　{limit}")
+def _termWidth():
+    return max(20, min(120, shutil.get_terminal_size().columns - 1))
+
+
+def _theoremLoc(source, line, width):
+    path = f"logic/{source}:{line}"
+    if width < 60:
+        return f"{source.rsplit('/', 1)[-1]}:{line}"
+    if width < 100 and textWidth(path) > width - 8:
+        return f"{source}:{line}"
+    return path
+
+
+def _propData(conn, row):
+    pid = row[0]
+    theorem = row[8]
     deps = [r[0] for r in conn.execute(
         "SELECT src FROM dependency WHERE dst=? ORDER BY src", (pid,))]
-    if deps:
-        lines.append(f"  依據　{'、'.join(deps)}")
+    loc = None
     if theorem:
-        t = conn.execute(
+        loc = conn.execute(
             "SELECT source, line FROM theorem WHERE name=?", (theorem,)).fetchone()
-        loc = f"　logic/{t[0]}:{t[1]}" if t else ""
-        lines.append(f"  定理　{theorem}{loc}")
+    return row, deps, loc
+
+
+def formatProposition(data, width=100):
+    row, deps, loc = data
+    pid, claim, voice, scope, given, extra, rule, result, theorem, confidence, limit = row
+    code = resultCodes.get(result, "?")
+    logical = [(f"〔{pid}〕{code} {result} · {voice} · 把握度{confidence}", 2),
+               (f"  {claim}", 2),
+               (f"  範圍　{scope}", 8), (f"  給定　{given}", 8)]
+    if extra and extra != "-":
+        logical.append((f"  另需　{extra}", 8))
+    logical.append((f"  推論　{rule}", 8))
+    logical.append((f"  限制　{limit}", 8))
+    if deps:
+        logical.append((f"  依據　{'、'.join(deps)}", 8))
+    if theorem:
+        name = theorem.rsplit(".", 1)[-1] if width < 72 else theorem
+        logical.append((f"  定理　{name}", 8))
+        if loc:
+            logical.append((f"        {_theoremLoc(loc[0], loc[1], width)}", 8))
+    lines = []
+    for text, hang in logical:
+        lines.extend(wrapHanging(text, width, hang))
     return lines
 
 
-def printProposition(conn, row):
-    for line in propositionLines(conn, row):
+def propositionLines(conn, row, width=100):
+    return formatProposition(_propData(conn, row), width)
+
+
+def printProposition(conn, row, width=None):
+    for line in propositionLines(conn, row, width or _termWidth()):
         print(line)
 
 
@@ -68,23 +102,35 @@ propCols = ("pid, claim, voice, scope, explicit, implicit, rule, result, "
             "theorem, confidence, limitation")
 
 
-def noteLines(conn, noteId):
+def _noteData(conn, noteId):
     row = conn.execute("SELECT ref FROM note WHERE id=?", (noteId,)).fetchone()
     if not row:
         return None
-    lines = [f"{row[0]}　ID {noteId}"]
     rows = conn.execute(
         f"SELECT {propCols} FROM proposition WHERE id=? ORDER BY ordinal",
         (noteId,)).fetchall()
-    if not rows:
+    return row[0], noteId, [_propData(conn, r) for r in rows]
+
+
+def formatNote(data, width=100):
+    ref, noteId, props = data
+    lines = wrapHanging(f"{ref}（ID {noteId}）", width, 0)
+    if not props:
         lines.append("  （無命題紀錄）")
-    for r in rows:
-        lines.extend(propositionLines(conn, r))
+    for i, prop in enumerate(props):
+        if i:
+            lines.append("")
+        lines.extend(formatProposition(prop, width))
     return lines
 
 
-def printNote(conn, noteId):
-    lines = noteLines(conn, noteId)
+def noteLines(conn, noteId, width=100):
+    data = _noteData(conn, noteId)
+    return None if data is None else formatNote(data, width)
+
+
+def printNote(conn, noteId, width=None):
+    lines = noteLines(conn, noteId, width or _termWidth())
     if lines is None:
         print(f"查無原註 ID {noteId}")
         return False
@@ -94,19 +140,49 @@ def printNote(conn, noteId):
     return True
 
 
-def refLogicText(conn, book, chapter, verse):
+def formatLogicTitle(book, chapter, verse, count, width):
+    name = zhBookNames[book - 1]
+    alias = bookAliasZh[book - 1]
+    candidates = [
+        f"邏輯檢視 {name} {chapter}:{verse}（{count} 則註，b/Esc 返回）",
+        f"邏輯檢視 {alias} {chapter}:{verse} · {count}註 · b返回",
+        f"邏輯 {alias}{chapter}:{verse} {count}註 b返",
+        f"{alias}{chapter}:{verse} {count}註",
+    ]
+    for title in candidates:
+        if textWidth(title) <= width:
+            return title
+    return fitWidth(candidates[-1], max(1, width)).rstrip()
+
+
+def refLogicView(conn, book, chapter, verse):
     ids = [r[0] for r in conn.execute(
         "SELECT id FROM note WHERE book=? AND chapter=? AND verse=? ORDER BY seq",
         (book, chapter, verse))]
     if not ids:
         return None
-    blocks = []
-    for noteId in ids:
-        lines = noteLines(conn, noteId)
-        if lines:
-            blocks.append("\n".join(lines))
-    title = f"邏輯檢視 {zhBookNames[book - 1]} {chapter}:{verse}（{len(ids)} 則註，b/Esc 返回）"
-    return title, "\n\n".join(blocks)
+    notes = [d for d in (_noteData(conn, i) for i in ids) if d]
+    return book, chapter, verse, notes
+
+
+def formatLogicView(data, width):
+    book, chapter, verse, notes = data
+    bodyWidth = max(20, width - 1)
+    title = formatLogicTitle(book, chapter, verse, len(notes), max(10, width - 2))
+    lines = []
+    for i, note in enumerate(notes):
+        if i:
+            lines.extend(["", "─" * min(24, bodyWidth), ""])
+        lines.extend(formatNote(note, bodyWidth))
+    return title, lines
+
+
+def refLogicText(conn, book, chapter, verse, width=100):
+    data = refLogicView(conn, book, chapter, verse)
+    if data is None:
+        return None
+    title, lines = formatLogicView(data, width + 1)
+    return title, "\n".join(lines)
 
 
 def printOverview(conn, path):
@@ -142,10 +218,15 @@ def printStatus(conn, code, limit):
         print(f"X 嚴格衝突（第一階段個案）前 {len(rows)} 項：")
         for noteId, claim, limitText, theorem, source, line in rows:
             ref = conn.execute("SELECT ref FROM note WHERE id=?", (noteId,)).fetchone()
-            print(f"〔{ref[0] if ref else noteId}　ID {noteId}〕{claim}")
-            print(f"  限制　{limitText}")
+            width = _termWidth()
+            for text, hang in [(f"〔{ref[0] if ref else noteId}　ID {noteId}〕{claim}", 2),
+                               (f"  限制　{limitText}", 8)]:
+                print("\n".join(wrapHanging(text, width, hang)))
             if theorem:
-                print(f"  定理　{theorem}　logic/{source}:{line}")
+                name = theorem.rsplit(".", 1)[-1] if width < 72 else theorem
+                print("\n".join(wrapHanging(f"  定理　{name}", width, 8)))
+                print("\n".join(wrapHanging(
+                    f"        {_theoremLoc(source, line, width)}", width, 8)))
         return
     name = statusNames[code]
     total = conn.execute(
@@ -192,7 +273,7 @@ def runLogic(args):
         ref = parseRef(targets)
         if ref:
             book, chapter, verse = ref
-            found = refLogicText(conn, book, chapter, verse)
+            found = refLogicText(conn, book, chapter, verse, _termWidth())
             if not found:
                 sys.stderr.write(
                     f"查無 {zhBookNames[book - 1]} {chapter}:{verse} 的註解紀錄\n")

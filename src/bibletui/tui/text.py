@@ -1,10 +1,43 @@
 """字元寬度、換行與顯示行資料結構。"""
 
+import re
 import unicodedata
 
 
 def cwidth(ch):
     return 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+
+
+def textWidth(text):
+    return sum(cwidth(ch) for ch in text)
+
+
+def wrapHanging(text, width, hangIndent=None):
+    width = max(8, width)
+    if not text:
+        return [""]
+    if hangIndent is None:
+        m = re.match(r"^( *)([^　\s]{1,4}　)(.*)$", text)
+        if m and m.group(1):
+            prefix = m.group(1) + m.group(2)
+            body = m.group(3)
+            hangIndent = textWidth(prefix)
+        elif text.startswith("〔"):
+            prefix, body, hangIndent = "", text, 2
+        else:
+            indent = len(text) - len(text.lstrip(" "))
+            prefix, body, hangIndent = text[:indent], text[indent:], indent
+    else:
+        indent = len(text) - len(text.lstrip(" "))
+        prefix, body = text[:indent], text[indent:]
+        if textWidth(prefix) < hangIndent and "　" in body:
+            head, sep, rest = body.partition("　")
+            if textWidth(prefix + head + sep) == hangIndent:
+                prefix, body = prefix + head + sep, rest
+    hangIndent = min(hangIndent, max(0, width - 8))
+    chunks = ["".join(c for c, _ in wl)
+              for wl in plainWrap(body, max(1, width - hangIndent))]
+    return [prefix + chunks[0]] + [" " * hangIndent + c for c in chunks[1:]]
 
 
 def fitWidth(text, width):

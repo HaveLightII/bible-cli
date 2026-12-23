@@ -1,5 +1,10 @@
 # 邏輯庫查詢功能交接紀錄
 
+## 2026-12-23 TUI 邏輯檢視窄寬排版修正（未發布）
+
+- 使用者以手機終端機截圖（窄寬約 40 欄）回報排版問題：標題列截斷、欄位續行頂格、定理名與路徑擠同一行任意斷行、命題間無分隔。修正：`src/bibletui/tui/text.py` 新增 `textWidth`／`wrapHanging`（東亞寬字元寬度 2、懸掛縮排）；`src/bibletui/logic/query.py` 改為結構化資料加寬度感知呈現（`refLogicView`／`formatLogicView`／`formatLogicTitle`），標題窄寬縮寫為「邏輯檢視 創 1:1 · 4註 · b返回」、命題標題與主張分行、欄位續行對齊內容起始欄、定理短名與路徑分行（窄寬只顯示檔名:行號，寬寬顯示完整名稱與 `logic/` 路徑）、命題間空行、註間分隔線。TUI text_view 支援 formatter 依終端寬度重排（resize 亦然），一般文字檢視同步採懸掛縮排。CLI `bible logic` 同步相同排版並依終端寬度折行。
+- 驗證：新增測試 3 項（40／80／120 欄格式化寬度與縮排、wrapHanging、窄寬 draw 標題與行寬），全部 103 項全過。tmux 以 40／80／120 欄、暫時資料目錄、`BIBLE_LOGIC_DB` 指向真庫唯讀實測創世記 1:1 邏輯檢視：標題完整、續行對齊、定理分行、空行分隔皆正確，`b` 返回、`Q` 離開正常。裝置 uv 已安裝版 0.5.0 未更動，版本號未 bump，待下次發布。
+
 ## 2026-12-23 TUI 邏輯檢視（l／L）
 
 - TUI 讀經畫面（恢復本與 Strong）按 `l` 或 `L` 進入邏輯檢視模式：以既有 text_view 顯示目前經節各註的命題判讀（P／A／C／H／N／X）、範圍、給定、另需、推論、限制、依據與定理位置，`j`／`k` 與翻頁鍵捲動，`b`／Esc 返回並保留閱讀位置（歷史堆疊）。查詢邏輯複用 `src/bibletui/logic/query.py`，已重構出 `propositionLines`／`noteLines`／`refLogicText` 供 CLI 與 TUI 共用，CLI 輸出不變。

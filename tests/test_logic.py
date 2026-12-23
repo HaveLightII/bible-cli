@@ -9,6 +9,7 @@ from bibletui import install as ins
 from bibletui.logic import query as logicQuery
 from bibletui.modules import scanModules
 from bibletui.resources import isLogicDb
+from bibletui.tui.text import textWidth, wrapHanging
 
 
 def makeLogicDb(path):
@@ -31,10 +32,15 @@ def makeLogicDb(path):
     c.execute("INSERT INTO note VALUES(101,48,5,1,1,'加 5:1 註 1','x','逐段已核',0)")
     c.execute("INSERT INTO note VALUES(102,1,1,1,1,'創 1:1 註 1','y','逐段已核',0)")
     c.execute("INSERT INTO theorem VALUES('Recovery.Test.thm','Recovery/Test.lean',7,'')")
+    c.execute("INSERT INTO theorem VALUES('Recovery.OldTestament.sharedThemeNotUnique',"
+              "'Recovery/OldTestament/Studies.lean',130,'')")
     c.execute("INSERT INTO proposition VALUES('101.1',101,1,'測試命題甲','採納','範圍甲',"
               "'給定甲','-','推論甲','反模型','Recovery.Test.thm','高','限制甲',2)")
-    c.execute("INSERT INTO proposition VALUES('102.1',102,1,'測試命題乙','採納','範圍乙',"
-              "'給定乙','另需乙','推論乙','證明',NULL,'中','限制乙',3)")
+    c.execute("INSERT INTO proposition VALUES('102.1',102,1,"
+              "'測試命題乙的完整主張需要在窄寬終端機正確折行並保持縮排','採納','範圍乙',"
+              "'給定乙','另需乙','推論乙','證明',"
+              "'Recovery.OldTestament.sharedThemeNotUnique','中',"
+              "'限制乙的完整說明需要在窄寬終端機正確折行，續行應與內容起始欄對齊',3)")
     c.execute("INSERT INTO dependency VALUES('102.1','101.1','判讀依據')")
     c.execute("INSERT INTO analysis VALUES(101,'衝突測試','前提','X',NULL,'限制丙','Recovery/Test.tsv',4)")
     c.executemany("INSERT INTO info VALUES(?,?)", [("lean", "4.24.0"), ("criteria", "2026-12-12.4")])
@@ -133,9 +139,50 @@ class LogicTuiTests(fixtures.TempCase):
             self.assertIn("邏輯檢視 創世記 1:1", title)
             self.assertIn("測試命題乙", body)
             self.assertIn("另需　另需乙", body)
+            self.assertIn("sharedThemeNotUnique", body)
             self.assertIsNone(logicQuery.refLogicText(conn, 1, 1, 2))
         finally:
             conn.close()
+
+    def test_formatLogicViewWidths(self):
+        conn = logicQuery.connectLogic(self.logicPath)
+        try:
+            data = logicQuery.refLogicView(conn, 1, 1, 1)
+        finally:
+            conn.close()
+        for width in (40, 80, 120):
+            title, lines = logicQuery.formatLogicView(data, width)
+            self.assertLessEqual(textWidth(title), width - 2, (width, title))
+            self.assertTrue(all(textWidth(line) <= width - 1 for line in lines),
+                            (width, [line for line in lines
+                                     if textWidth(line) > width - 1]))
+        title, lines = logicQuery.formatLogicView(data, 40)
+        self.assertEqual(title, "邏輯檢視 創 1:1 · 1註 · b返回")
+        self.assertIn("        機正確折行，續行應與內容起始欄", lines)
+        self.assertIn("        對齊", lines)
+        self.assertIn("  定理　sharedThemeNotUnique", lines)
+        self.assertIn("        Studies.lean:130", lines)
+        _title, lines = logicQuery.formatLogicView(data, 120)
+        self.assertIn("  定理　Recovery.OldTestament.sharedThemeNotUnique", lines)
+        self.assertIn("        logic/Recovery/OldTestament/Studies.lean:130", lines)
+
+    def test_wrapHangingFieldAndTitle(self):
+        lines = wrapHanging("  限制　完整性在這裡是出發點，未列判定準則", 39)
+        self.assertEqual(lines[1], "        準則")
+        lines = wrapHanging("〔1.2〕A 反模型 · 採納 · 把握度高", 20)
+        self.assertTrue(all(textWidth(line) <= 20 for line in lines))
+        self.assertTrue(lines[1].startswith("  "))
+
+    def test_narrowDrawTitleAndLinesFit(self):
+        self.screen.getmaxyx.return_value = (30, 40)
+        with mock.patch.dict(os.environ, {"BIBLE_LOGIC_DB": self.logicPath}):
+            self.app.handleKey("l")
+            self.app.draw()
+        drawn = [call.args[2] for call in self.screen.addstr.call_args_list
+                 if len(call.args) >= 3 and isinstance(call.args[2], str)]
+        self.assertTrue(any("邏輯檢視 創 1:1" in line for line in drawn))
+        self.assertTrue(all(textWidth(line.rstrip()) <= 39 for line in drawn),
+                        [line for line in drawn if textWidth(line.rstrip()) > 39])
 
     def test_lAndLOpenLogicViewAndBackKeepsPosition(self):
         with mock.patch.dict(os.environ, {"BIBLE_LOGIC_DB": self.logicPath}):

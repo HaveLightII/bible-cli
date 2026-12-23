@@ -19,6 +19,7 @@ from .text import (
     cwidth,
     fitWidth,
     plainWrap,
+    wrapHanging,
     wrapMarked,
 )
 from .theme import (
@@ -557,23 +558,27 @@ class DrawMixin:
                 pass
 
     def drawTextView(self, h, w):
-        self._title(f" {self._textViewTitle}", w)
         if w != self._textViewCacheW:
-            wrapped = []
-            for raw in self._textViewRaw.split("\n"):
-                if raw == "":
-                    wrapped.append("")
-                    continue
-                for wl in plainWrap(raw, max(1, w - 1)):
-                    wrapped.append("".join(c for c, _ in wl))
-            self._textViewLines = wrapped
+            if self._textViewFormatter is not None:
+                self._textViewDisplayTitle, self._textViewLines = \
+                    self._textViewFormatter(w)
+            else:
+                self._textViewDisplayTitle = self._textViewTitle
+                wrapped = []
+                for raw in self._textViewRaw.split("\n"):
+                    if raw == "":
+                        wrapped.append("")
+                        continue
+                    wrapped.extend(wrapHanging(raw, max(1, w - 1)))
+                self._textViewLines = wrapped
             self._textViewCacheW = w
+        self._title(f" {self._textViewDisplayTitle}", w)
         lines = self._textViewLines
         visible = self._visibleRows(h)
         maxScroll = max(0, len(lines) - visible)
         self._textViewScroll = max(0, min(self._textViewScroll, maxScroll))
         for i, l in enumerate(lines[self._textViewScroll:self._textViewScroll + visible]):
             try:
-                self.stdscr.addstr(i + 1, 0, l[: max(0, w - 1)])
+                self.stdscr.addstr(i + 1, 0, fitWidth(l, max(1, w - 1)).rstrip())
             except self.curses.error:
                 pass

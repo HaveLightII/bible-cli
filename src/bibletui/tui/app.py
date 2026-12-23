@@ -115,6 +115,8 @@ class App(NavigationMixin, ClipboardMixin, NotesMixin, DrawMixin, KeyMixin, Comm
         self._textViewLines = []
         self._textViewScroll = 0
         self._textViewCacheW = None
+        self._textViewFormatter = None
+        self._textViewDisplayTitle = ""
 
         self.clickMapReadRefs = {}
 

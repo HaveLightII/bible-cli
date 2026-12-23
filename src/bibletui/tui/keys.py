@@ -71,10 +71,12 @@ class KeyMixin:
         world.expanded = set()
         self.mode = world.readMode
 
-    def _openTextView(self, title, bodyText):
+    def _openTextView(self, title, bodyText, formatter=None):
         self._pushHistory()
         self._textViewTitle = title
+        self._textViewDisplayTitle = title
         self._textViewRaw = bodyText
+        self._textViewFormatter = formatter
         self._textViewScroll = 0
         self._textViewCacheW = None
         self._textViewLines = []
@@ -387,7 +389,7 @@ class KeyMixin:
 
     def _openLogicView(self, world):
         try:
-            from ..logic.query import connectLogic, refLogicText, resolveLogicDb
+            from ..logic.query import connectLogic, formatLogicView, refLogicView, resolveLogicDb
         except ImportError:
             self.statusMessage = '邏輯檢視需 logic extra：pip install "bibletool[logic]"'
             return
@@ -402,7 +404,7 @@ class KeyMixin:
         try:
             conn = connectLogic(path)
             try:
-                found = refLogicText(conn, world.selectedBookIndex,
+                found = refLogicView(conn, world.selectedBookIndex,
                                      world.selectedChapter, verse)
             finally:
                 conn.close()
@@ -412,8 +414,9 @@ class KeyMixin:
         if not found:
             self.statusMessage = "本節在邏輯庫中無註解紀錄"
             return
-        title, body = found
-        self._openTextView(title, body)
+        title, lines = formatLogicView(found, 100)
+        self._openTextView(title, "\n".join(lines),
+                           formatter=lambda w: formatLogicView(found, w))
 
     def _keySearchInput(self, ch):
         curses = self.curses
