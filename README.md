@@ -155,7 +155,7 @@ bible --mode recovery
 
 ## 版本
 
-目前版本為 0.3.0，可用 `bible --version` 確認。各版變更見 [CHANGELOG.md](https://github.com/HaveLightII/bible-cli/blob/main/CHANGELOG.md)。
+可用 `bible --version` 確認目前版本。各版變更見 [CHANGELOG.md](https://github.com/HaveLightII/bible-cli/blob/main/CHANGELOG.md)。
 
 ## 資料目錄與偵測順序
 
@@ -374,6 +374,7 @@ TUI 中在讀經畫面（恢復本或 Strong）按 `l` 或 `L` 進入邏輯檢�
 | `/` | 全文搜尋 |
 | `r` | 切到恢復本畫面，再按依序輪替相容的 `.db` 資料庫 |
 | `s` | 切到原文 Strong 畫面，再按依序輪替 MySword 聖經模組 |
+| `l` / `L` | 讀經畫面開啟目前經節的邏輯檢視（需 logic extra 與邏輯庫） |
 | `b` / `B` | 返回上一頁 |
 | `:` | 進入指令模式（類 vim，如 `:strong`、`:copy`、`:note`） |
 | `q` / `Q` | 離開程式（詢問後離開／直接離開） |
