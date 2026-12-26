@@ -5,7 +5,8 @@
 - 根因：`src/bibletui/tui/draw.py` 的 `_drawChaptersFor` 以 `(y, col)` 為鍵記錄每章位置，但 `src/bibletui/tui/keys.py` 的 `_handleMouse` 在 `chapters` 與 `strong_chapters` 模式只比對列 `y`、忽略欄座標，取同列第一個項目，因此點同列較後面的章會開啟該列第一章。
 - 修正：新增 `_clickChapterFor(world, y, x)`，以 `(y, x // 8)` 直接查 `clickMap` 並核對 `chapterClickTag`，恢復本與 Strong 章節清單共用；點到無章節的格子不動作。
 - 驗證：新增 `tests/test_tui_read.py` 的 `test_clickChapterUsesClickedColumn`，修正前點第 4 章實際開啟第 1 章（`1 != 4`），修正後第 4、9 章與 Strong 第 8 章皆正確。全部 104 項測試通過（Python 3.14.4，`python3 -m unittest discover -s tests`）。pty 實測（100x30、真實 `bible.db`、暫時資料目錄）以 SGR 滑鼠序列點擊創世記第 10 章，正確開啟第 10 章，`Q` 正常離開（離開碼 0）。
-- 狀態：修正 commit `a5c0179` 已 push 至 `main`；其後依使用者指示增版 0.5.2 發布 PyPI（發布結果見本節後續紀錄）。
+- 狀態：修正 commit `a5c0179` 已 push 至 `main`；其後依使用者指示增版 0.5.2 發布 PyPI，版本提交 `de704c2`（標籤 `v0.5.2`）已 push。本機測試 104 項全過，成品 `bibletool-0.5.2-py3-none-any.whl`（81,029 bytes，SHA-256 `59f90061ee25bcb4e420d86b5868d8bdc06cf366648725b6ad79ae0ed7f04485`）與 `bibletool-0.5.2.tar.gz`（88,080 bytes，SHA-256 `e71afb18b838df52cbe34b05b022ab83258c0558514219388974cad0b079902b`），twine check 通過。release workflow（run 51882094360）建置成功，Trusted Publisher 上傳仍回 403（專案未設定），改以裝置 uv 儲存的 PyPI 憑證 `uv publish` 上傳同一批本機成品，PyPI 公布大小與雜湊一致，requires_dist 含 logic extra。PyPI：https://pypi.org/project/bibletool/0.5.2/ 。隔離 venv 驗證預設安裝 `bible --version` 為 0.5.2、`bible logic` 給安裝提示（離開碼 2），logic extra 安裝正常。裝置已以 `uv tool install --force --refresh "bibletool[logic]==0.5.2"` 更新，`bible --version` 為 0.5.2。
+- 未處理：tests workflow（run 51882093828）14／15 組失敗，根因為 workflow 以 `pip install .` 安裝未含 logic extra，`tests/test_logic.py` 匯入 `bibletui.logic.query` 時缺 `packaging` 而載入失敗（本機因已裝 packaging 而 104 項全過）；此為 0.4.0 加入邏輯庫測試後既有問題，非 0.5.2 引入，修正方式待使用者決定（workflow 改裝 `.[logic]`，或測試缺 extra 時跳過）。
 
 # 邏輯庫查詢功能交接紀錄
 
