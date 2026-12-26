@@ -169,6 +169,9 @@ class KeyMixin:
         self.statusMessage = None
         self.cmdError = None
 
+        if ch == 3:
+            return False
+
         if ch == curses.KEY_MOUSE:
             if self.commandMode:
                 try:

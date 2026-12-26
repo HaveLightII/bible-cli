@@ -496,7 +496,7 @@ class DrawMixin:
         lines.append("  y   複製目前經節　　/   搜尋經文（下方可選全經文／本章範圍）")
         lines.append("  f 或 Ctrl+F   在本章搜尋（於指令列輸入關鍵字）")
         lines.append("  b 或 B   返回上一頁（含畫面／模式切換的完整紀錄）")
-        lines.append("  q   離開程式（詢問 y/n）　　Q   直接離開程式")
+        lines.append("  q   離開程式（詢問 y/n）　　Q 或 Ctrl+C   直接離開程式")
         lines.append("  :   進入指令模式（類似 vim），可輸入以下指令")
         if self.hasStrongBible:
             lines.append("  s   快速切換到原文 Strong 畫面；已在該畫面時輪替已安裝的聖經模組")

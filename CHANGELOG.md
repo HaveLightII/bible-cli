@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-26
+
+### 新增
+
+- TUI 按 Ctrl+C 優雅退出：任何畫面（含搜尋輸入、指令列）按 Ctrl+C 直接結束程式並還原終端機，不再出現 KeyboardInterrupt traceback；終端機以訊號（SIGINT）或按鍵碼（`\x03`）送達皆可。CLI 模式按 Ctrl+C 亦不再印 traceback，以離開碼 130 結束。
+
 ## [0.5.3] - 2026-12-26
 
 ### 新增

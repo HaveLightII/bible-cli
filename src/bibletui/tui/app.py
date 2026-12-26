@@ -167,11 +167,14 @@ class App(NavigationMixin, ClipboardMixin, NotesMixin, DrawMixin, KeyMixin, Comm
         except curses.error:
             pass
 
-        while True:
-            self.draw()
-            try:
-                ch = self.stdscr.get_wch()
-            except curses.error:
-                continue
-            if not self.handleKey(ch):
-                break
+        try:
+            while True:
+                self.draw()
+                try:
+                    ch = self.stdscr.get_wch()
+                except curses.error:
+                    continue
+                if not self.handleKey(ch):
+                    break
+        except KeyboardInterrupt:
+            return

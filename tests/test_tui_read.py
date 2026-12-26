@@ -143,6 +143,31 @@ class ReadPositionTests(fixtures.TempCase):
         self.app.handleKey(self.curses.KEY_RIGHT)
         self.assertPosition(1, 1, 1, 1)
 
+    def test_ctrlCExitsGracefullyFromAnyMode(self):
+        self.assertFalse(self.app.handleKey(3))
+        self.app._executeCommand("genesis 1 1")
+        self.app.handleKey("/")
+        self.assertEqual(self.app.mode, "search_input")
+        self.assertFalse(self.app.handleKey("\x03"))
+        self.app.handleKey(27)
+        self.app.handleKey(":")
+        self.assertTrue(self.app.commandMode)
+        self.assertFalse(self.app.handleKey(3))
+
+    def test_runLoopKeyboardInterruptExitsGracefully(self):
+        self.curses.error = Exception
+        self.screen.get_wch.side_effect = KeyboardInterrupt
+        self.assertIsNone(self.app.run())
+
+    def test_cliMainKeyboardInterruptExits130(self):
+        from unittest.mock import patch
+
+        from bibletui import cli
+        with patch.object(cli, "_main", side_effect=KeyboardInterrupt):
+            with self.assertRaises(SystemExit) as ctx:
+                cli.main()
+        self.assertEqual(ctx.exception.code, 130)
+
     def addOtherChapterVerse(self):
         with closing(sqlite3.connect(self.dbPath)) as conn:
             conn.execute(

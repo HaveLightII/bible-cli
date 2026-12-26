@@ -50,4 +50,7 @@ def runTui(dbPath, strongBiblePath=None, dictPath=None, initialMode="books"):
         pass
     os.environ.setdefault("ESCDELAY", "25")
 
-    curses.wrapper(_tuiMain, curses, dbPath, strongBiblePath, dictPath, initialMode)
+    try:
+        curses.wrapper(_tuiMain, curses, dbPath, strongBiblePath, dictPath, initialMode)
+    except KeyboardInterrupt:
+        pass

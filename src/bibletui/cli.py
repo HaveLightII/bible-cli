@@ -799,6 +799,13 @@ def applyModuleOption(args):
 
 
 def main():
+    try:
+        _main()
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+
+def _main():
     setupConsole()
     parser = buildParser()
     args = parser.parse_args()

@@ -1,3 +1,12 @@
+# Ctrl+C 優雅退出交接紀錄
+
+## 2026-12-26 TUI Ctrl+C 優雅退出（0.5.4）
+
+- 使用者回報 0.5.3 實機測試通過，並指示加入 Ctrl+C 優雅退出、發布 0.5.4。
+- 實作三條路徑：`handleKey` 收到按鍵碼 3（`\x03`，終端機 ISIG 關閉時）直接回傳結束，任何模式含搜尋輸入與指令列皆然；`App.run` 主迴圈捕捉 `KeyboardInterrupt`（SIGINT）後正常返回；`runTui` 捕捉 `curses.wrapper` 外層的 `KeyboardInterrupt`（初始化階段）。TUI 以離開碼 0 結束，終端機由 curses 還原。CLI `main` 捕捉 `KeyboardInterrupt` 以離開碼 130 結束，不印 traceback。程式內說明與 README 按鍵表已同步。
+- 驗證：新增測試 3 項（各模式 Ctrl+C 結束、主迴圈 KeyboardInterrupt、CLI 離開碼 130），全部 111 項測試通過。pty 實測（真實 `bible.db`）：送 SIGINT 與 ISIG 關閉時送 `\x03` 位元組皆以離開碼 0 結束、無 traceback。
+- 狀態：0.5.4 發布中（見下）。
+
 # 本章搜尋與方向鍵修正交接紀錄
 
 ## 2026-12-26 TUI 本章搜尋、搜尋範圍選擇與方向鍵修正（0.5.3）
