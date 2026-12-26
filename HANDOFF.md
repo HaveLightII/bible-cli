@@ -1,3 +1,12 @@
+# 章節點擊修正交接紀錄
+
+## 2026-12-26 TUI 章節點擊開錯章修正（未發版）
+
+- 根因：`src/bibletui/tui/draw.py` 的 `_drawChaptersFor` 以 `(y, col)` 為鍵記錄每章位置，但 `src/bibletui/tui/keys.py` 的 `_handleMouse` 在 `chapters` 與 `strong_chapters` 模式只比對列 `y`、忽略欄座標，取同列第一個項目，因此點同列較後面的章會開啟該列第一章。
+- 修正：新增 `_clickChapterFor(world, y, x)`，以 `(y, x // 8)` 直接查 `clickMap` 並核對 `chapterClickTag`，恢復本與 Strong 章節清單共用；點到無章節的格子不動作。
+- 驗證：新增 `tests/test_tui_read.py` 的 `test_clickChapterUsesClickedColumn`，修正前點第 4 章實際開啟第 1 章（`1 != 4`），修正後第 4、9 章與 Strong 第 8 章皆正確。全部 104 項測試通過（Python 3.14.4，`python3 -m unittest discover -s tests`）。pty 實測（100x30、真實 `bible.db`、暫時資料目錄）以 SGR 滑鼠序列點擊創世記第 10 章，正確開啟第 10 章，`Q` 正常離開（離開碼 0）。
+- 狀態：依使用者指示將本修正（`src/bibletui/tui/keys.py`、`tests/test_tui_read.py`、`HANDOFF.md`）commit 並 push 至 `main`，不發版、不動版號；PyPI 仍為 0.5.1，修正於下次發布時一併出貨。
+
 # 邏輯庫查詢功能交接紀錄
 
 ## 2026-12-25 README 過時敘述修正（未發版）

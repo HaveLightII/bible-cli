@@ -80,6 +80,29 @@ class ReadPositionTests(fixtures.TempCase):
         self.assertPosition(1, 2, 1, 3)
         self.assertEqual(self.app._currentContextRef()[2], 1)
 
+    def test_clickChapterUsesClickedColumn(self):
+        self.app.handleKey("\n")
+        world = self.app.recoveryWorld
+        world.chapterCount = 12
+        self.app.draw()
+        self.app._handleMouse(1, 24, self.curses.BUTTON1_CLICKED)
+        self.assertEqual(self.app.mode, "read")
+        self.assertEqual(world.selectedChapter, 4)
+
+        self.app.mode = "chapters"
+        self.app.draw()
+        self.app._handleMouse(2, 24, self.curses.BUTTON1_CLICKED)
+        self.assertEqual(world.selectedChapter, 9)
+
+        self.app.handleKey("s")
+        self.app.handleKey("\n")
+        strong = self.app.strongWorld
+        strong.chapterCount = 12
+        self.app.draw()
+        self.app._handleMouse(2, 16, self.curses.BUTTON1_CLICKED)
+        self.assertEqual(self.app.mode, "strong_read")
+        self.assertEqual(strong.selectedChapter, 8)
+
     def test_rangeIncludesWrappedTextAndTracksAvailableRows(self):
         self.screen.getmaxyx.return_value = (2, 18)
         self.app._executeCommand("genesis 1 1")

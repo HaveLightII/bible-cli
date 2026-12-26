@@ -265,11 +265,7 @@ class KeyMixin:
                 self.recoveryWorld.bookIdx = item[1]
                 self._enterBookFor(self.recoveryWorld)
         elif self.mode == "chapters":
-            for key, item in self.clickMap.items():
-                if isinstance(key, tuple) and key[0] == y:
-                    self.recoveryWorld.chapterIdx = item[1]
-                    self._enterChapterFor(self.recoveryWorld)
-                    break
+            self._clickChapterFor(self.recoveryWorld, y, x)
         elif self.mode == "read":
             for xs, xe, target in self.clickMapReadRefs.get(y, ()):
                 if xs <= x < xe:
@@ -291,11 +287,7 @@ class KeyMixin:
                 self.strongWorld.bookIdx = item[1]
                 self._enterBookFor(self.strongWorld)
         elif self.mode == "strong_chapters":
-            for key, item in self.clickMap.items():
-                if isinstance(key, tuple) and key[0] == y:
-                    self.strongWorld.chapterIdx = item[1]
-                    self._enterChapterFor(self.strongWorld)
-                    break
+            self._clickChapterFor(self.strongWorld, y, x)
         elif self.mode == "strong_read":
             line = self.clickMapRead.get(y)
             if line is not None:
@@ -310,6 +302,12 @@ class KeyMixin:
                         else:
                             expanded.add(key)
                         break
+
+    def _clickChapterFor(self, world, y, x):
+        item = self.clickMap.get((y, x // 8))
+        if item and item[0] == world.chapterClickTag:
+            world.chapterIdx = item[1]
+            self._enterChapterFor(world)
 
     def _scrollCurrent(self, delta):
         if self.mode == "books":
