@@ -90,6 +90,10 @@ class ModuleMixin:
         self.searchResults = []
         self.searchScroll = 0
         self.searchIdx = 0
+        self.searchScope = "all"
+        self.searchScopeBook = None
+        self.searchScopeChapter = None
+        self.searchCursor = 0
 
     def _currentModuleId(self):
         if not self.strongBiblePath:

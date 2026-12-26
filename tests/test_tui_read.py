@@ -16,8 +16,12 @@ class ReadPositionTests(fixtures.TempCase):
         self.makeAll()
         self.screen = Mock()
         self.screen.getmaxyx.return_value = (5, 48)
-        self.curses = Mock(COLS=48, A_BOLD=256, BUTTON1_CLICKED=1, BUTTON1_PRESSED=2,
-                           BUTTON1_DOUBLE_CLICKED=4, BUTTON4_PRESSED=8, BUTTON5_PRESSED=16)
+        self.curses = Mock(COLS=48, A_BOLD=256, A_REVERSE=65536, BUTTON1_CLICKED=1,
+                           BUTTON1_PRESSED=2, BUTTON1_DOUBLE_CLICKED=4,
+                           BUTTON4_PRESSED=8, BUTTON5_PRESSED=16,
+                           KEY_LEFT=260, KEY_RIGHT=261, KEY_UP=259, KEY_DOWN=258,
+                           KEY_HOME=262, KEY_END=360, KEY_DC=330,
+                           KEY_BACKSPACE=263, KEY_ENTER=343, KEY_MOUSE=409)
         self.curses.color_pair.return_value = 0
         conn = connect(self.dbPath)
         self.addCleanup(conn.close)
@@ -138,6 +142,90 @@ class ReadPositionTests(fixtures.TempCase):
         self.assertEqual(self.app.strongWorld.readScroll, 0)
         self.app.handleKey(self.curses.KEY_RIGHT)
         self.assertPosition(1, 1, 1, 1)
+
+    def addOtherChapterVerse(self):
+        with closing(sqlite3.connect(self.dbPath)) as conn:
+            conn.execute(
+                "INSERT INTO content VALUES('big5',1,2,1,'恢復本測試甲乙丙9',0)")
+            conn.commit()
+
+    def test_searchInputArrowKeysEditInsteadOfInserting(self):
+        self.app._executeCommand("genesis 1 1")
+        self.app.handleKey("/")
+        self.assertEqual(self.app.mode, "search_input")
+        for key in "測試":
+            self.app.handleKey(key)
+        self.app.handleKey(self.curses.KEY_LEFT)
+        self.app.handleKey("X")
+        self.assertEqual(self.app.searchInputText, "測X試")
+        self.app.handleKey(self.curses.KEY_UP)
+        self.app.handleKey(self.curses.KEY_DOWN)
+        self.assertEqual(self.app.searchInputText, "測X試")
+        self.app.handleKey(self.curses.KEY_HOME)
+        self.app.handleKey(self.curses.KEY_DC)
+        self.assertEqual(self.app.searchInputText, "X試")
+        self.app.handleKey(self.curses.KEY_END)
+        self.app.handleKey(self.curses.KEY_BACKSPACE)
+        self.assertEqual(self.app.searchInputText, "X")
+
+    def test_searchScopeSelectionBelowInput(self):
+        self.addOtherChapterVerse()
+        self.screen.getmaxyx.return_value = (12, 48)
+        self.app._executeCommand("genesis 1 1")
+        self.app.handleKey("/")
+        self.screen.addstr.reset_mock()
+        self.app.draw()
+        shown = [call.args[2] for call in self.screen.addstr.call_args_list]
+        self.assertTrue(any("全經文" in text for text in shown), shown)
+        self.assertTrue(any("本章（創世記 第1章）" in text for text in shown), shown)
+        for key in "測試":
+            self.app.handleKey(key)
+        self.app.handleKey("\n")
+        self.assertEqual(len(self.app.searchResults), 4)
+        self.app.handleKey("/")
+        self.assertEqual(self.app.mode, "search_input")
+        self.app.handleKey(self.curses.KEY_DOWN)
+        self.assertEqual(self.app.searchScope, "chapter")
+        self.app.handleKey("\n")
+        self.assertEqual(len(self.app.searchResults), 3)
+        self.assertTrue(all(r["chapter"] == 1 for r in self.app.searchResults))
+        self.assertIn("本章 創世記 第1章", self.app.searchQuery)
+
+    def test_chapterSearchFromCommandLine(self):
+        self.addOtherChapterVerse()
+        self.app._executeCommand("genesis 1 1")
+        self.app.handleKey("f")
+        self.assertTrue(self.app.commandMode)
+        self.assertEqual(self.app.cmdBuffer, "search-chapter ")
+        self.app.handleKey(self.curses.KEY_LEFT)
+        self.app.handleKey(self.curses.KEY_RIGHT)
+        for key in "測試":
+            self.app.handleKey(key)
+        self.app.handleKey("\n")
+        self.assertEqual(self.app.mode, "search_results")
+        self.assertEqual(self.app.searchScope, "chapter")
+        self.assertEqual(len(self.app.searchResults), 3)
+
+        self.app.handleKey("b")
+        self.app.handleKey(6)
+        self.assertEqual(self.app.cmdBuffer, "search-chapter ")
+        self.app.handleKey(27)
+        self.assertFalse(self.app.commandMode)
+
+    def test_strongChapterSearchFromCommandLine(self):
+        self.app.handleKey("s")
+        self.app.handleKey("\n")
+        self.app.handleKey("\n")
+        self.assertEqual(self.app.mode, "strong_read")
+        self.app.handleKey("f")
+        for key in "測試":
+            self.app.handleKey(key)
+        self.app.handleKey("\n")
+        self.assertEqual(self.app.searchKind, "strong")
+        self.assertEqual(self.app.searchScope, "chapter")
+        self.assertEqual(
+            [(r["book_index"], r["chapter"]) for r in self.app.searchResults],
+            [(1, 1)])
 
     def test_rCyclesThroughExternalAndInstalledDbsAtCurrentVerse(self):
         os.makedirs(self.dataDir)

@@ -5,6 +5,29 @@ from .theme import optionFields
 
 
 class KeyMixin:
+    def _editText(self, text, cursor, ch):
+        curses = self.curses
+        cursor = max(0, min(cursor, len(text)))
+        if ch == curses.KEY_LEFT:
+            return text, max(0, cursor - 1)
+        if ch == curses.KEY_RIGHT:
+            return text, min(len(text), cursor + 1)
+        if ch in (curses.KEY_HOME, 1):
+            return text, 0
+        if ch in (curses.KEY_END, 5):
+            return text, len(text)
+        if ch in (curses.KEY_BACKSPACE, 127, 8):
+            if cursor:
+                return text[:cursor - 1] + text[cursor:], cursor - 1
+            return text, cursor
+        if ch == curses.KEY_DC:
+            return text[:cursor] + text[cursor + 1:], cursor
+        if ch == 21:
+            return "", 0
+        if self._keyIsChar and ch >= 32:
+            return text[:cursor] + chr(ch) + text[cursor:], cursor + 1
+        return text, cursor
+
     def _isTypingText(self):
         return self.mode == "search_input" or (self.mode == "option" and self._optionEditing)
 
@@ -57,6 +80,8 @@ class KeyMixin:
             world.chapterIdx = max(0, world.chapterIdx - self._pageStep() * cols)
         elif ch in (10, 13, curses.KEY_ENTER):
             self._enterChapterFor(world)
+        elif ch in (6, ord("f")):
+            self._openChapterSearchCommand()
         elif world.supportsSearch and ch == ord("/"):
             self._openSearch()
         elif ch in (27, curses.KEY_BACKSPACE, 127, 8):
@@ -105,13 +130,9 @@ class KeyMixin:
                 self._optionEditing = False
             elif ch == 27:
                 self._optionEditing = False
-            elif ch in (curses.KEY_BACKSPACE, 127, 8):
-                self._optionEditBuffer = self._optionEditBuffer[:-1]
-            elif 32 <= ch < 0x110000:
-                try:
-                    self._optionEditBuffer += chr(ch)
-                except ValueError:
-                    pass
+            else:
+                self._optionEditBuffer, self._optionCursor = self._editText(
+                    self._optionEditBuffer, self._optionCursor, ch)
             return True
         if ch in (curses.KEY_UP, ord("k")):
             self._optionFieldIdx = max(0, self._optionFieldIdx - 1)
@@ -120,6 +141,7 @@ class KeyMixin:
         elif ch in (10, 13, curses.KEY_ENTER):
             key, _label = optionFields[self._optionFieldIdx]
             self._optionEditBuffer = self.settings.get(key, "") or ""
+            self._optionCursor = len(self._optionEditBuffer)
             self._optionEditing = True
         elif ch in (27, curses.KEY_BACKSPACE, 127, 8):
             self._goBack()
@@ -141,7 +163,8 @@ class KeyMixin:
 
     def handleKey(self, ch):
         curses = self.curses
-        if isinstance(ch, str):
+        self._keyIsChar = isinstance(ch, str)
+        if self._keyIsChar:
             ch = ord(ch)
         self.statusMessage = None
         self.cmdError = None
@@ -183,7 +206,7 @@ class KeyMixin:
                 self._prevModeBeforeConfirm = None
             return True
 
-        if ch == ord("?") and self.mode != "help":
+        if ch == ord("?") and self.mode != "help" and not self._isTypingText():
             self._cmdHelp()
             return True
         if self.mode == "help":
@@ -192,6 +215,7 @@ class KeyMixin:
         if ch == ord(":") and not self._isTypingText():
             self.commandMode = True
             self.cmdBuffer = ""
+            self.cmdCursor = 0
             self.cmdError = None
             return True
 
@@ -276,6 +300,11 @@ class KeyMixin:
                 self.recoveryWorld.selectedVerse = line.verse
                 if line.clickable:
                     self._toggleExpandSection(line.verse)
+        elif self.mode == "search_input":
+            item = self.clickMap.get(y)
+            if item and item[0] == "search_scope":
+                if item[1] == "all" or self.searchScopeBook:
+                    self.searchScope = item[1]
         elif self.mode == "search_results":
             item = self.clickMap.get(y)
             if item and item[0] == "search_result":
@@ -379,6 +408,8 @@ class KeyMixin:
                 self._copyCurrentStrongVerse()
             else:
                 self._copyCurrentVerse()
+        elif ch in (6, ord("f")):
+            self._openChapterSearchCommand()
         elif ch == ord("/"):
             self._openSearch()
         elif ch in (27, curses.KEY_BACKSPACE, 127, 8):
@@ -423,13 +454,12 @@ class KeyMixin:
             self.mode = "search_results"
         elif ch == 27:
             self._goBack()
-        elif ch in (curses.KEY_BACKSPACE, 127, 8):
-            self.searchInputText = self.searchInputText[:-1]
-        elif 32 <= ch < 0x110000:
-            try:
-                self.searchInputText += chr(ch)
-            except ValueError:
-                pass
+        elif ch in (curses.KEY_UP, curses.KEY_DOWN, 9, 6):
+            if self.searchScopeBook:
+                self.searchScope = "all" if self.searchScope == "chapter" else "chapter"
+        else:
+            self.searchInputText, self.searchCursor = self._editText(
+                self.searchInputText, self.searchCursor, ch)
         return True
 
     def _runSearch(self):
@@ -445,10 +475,9 @@ class KeyMixin:
             self.searchResults = []
             return
         useEnglish, includeTerms, excludeTerms = parsed
-        if kind == "strong":
-            label, results = self._execStrongSearch(includeTerms, excludeTerms)
-        else:
-            label, results = self._execSearchQuery(useEnglish, includeTerms, excludeTerms)
+        label, results = self._execSearch(
+            kind, useEnglish, includeTerms, excludeTerms,
+            self.searchScope, self.searchScopeBook, self.searchScopeChapter)
         self.searchQuery = label
         self.searchResults = results
         self.searchIdx = 0
@@ -467,8 +496,7 @@ class KeyMixin:
         elif ch in (10, 13, curses.KEY_ENTER):
             self._gotoSearchResult()
         elif ch == ord("/"):
-            self._pushHistory()
-            self.mode = "search_input"
+            self._openSearch(scope=self.searchScope)
         elif ch in (27, curses.KEY_BACKSPACE, 127, 8):
             self._goBack()
         return True

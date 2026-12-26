@@ -19,6 +19,7 @@ from .text import (
     cwidth,
     fitWidth,
     plainWrap,
+    textWidth,
     wrapHanging,
     wrapMarked,
 )
@@ -101,6 +102,12 @@ class DrawMixin:
             self.stdscr.move(h - 1, 0)
             self.stdscr.clrtoeol()
             self.stdscr.addstr(h - 1, 0, text, attr)
+            if self.commandMode:
+                cursor = max(0, min(self.cmdCursor, len(self.cmdBuffer)))
+                x = 1 + textWidth(self.cmdBuffer[:cursor])
+                if x < w - 1:
+                    char = self.cmdBuffer[cursor] if cursor < len(self.cmdBuffer) else " "
+                    self.stdscr.addstr(h - 1, x, char, attr | curses.A_REVERSE)
         except curses.error:
             pass
 
@@ -307,10 +314,34 @@ class DrawMixin:
                 self.clickMapRead[y] = line
 
     def drawSearchInput(self, h, w):
-        self._title(" 搜尋經文", w)
+        curses = self.curses
+        self._title(" 搜尋經文（本章）" if self.searchScope == "chapter" else " 搜尋經文", w)
+        self.clickMap = {}
         try:
-            self.stdscr.addstr(2, 0, "關鍵字：" + self.searchInputText)
-        except self.curses.error:
+            self.stdscr.addstr(2, 0, fitWidth("關鍵字：" + self.searchInputText, w - 1).rstrip())
+            cursor = max(0, min(self.searchCursor, len(self.searchInputText)))
+            x = textWidth("關鍵字：") + textWidth(self.searchInputText[:cursor])
+            if x < w - 1:
+                char = (self.searchInputText[cursor]
+                        if cursor < len(self.searchInputText) else " ")
+                self.stdscr.addstr(2, x, char, curses.A_REVERSE)
+            if h > 7:
+                world = self.strongWorld if self.searchKind == "strong" else self.recoveryWorld
+                if self.searchScopeBook:
+                    chapterLabel = (f"本章（{self._bookNameFor(world, self.searchScopeBook)} "
+                                    f"第{self.searchScopeChapter}章）")
+                else:
+                    chapterLabel = "本章（目前不在章節內）"
+                self.stdscr.addstr(4, 0, "查找範圍（↑↓ 或 Tab 選擇）：")
+                for i, (scope, label) in enumerate(
+                        (("all", "全經文"), ("chapter", chapterLabel))):
+                    y = 5 + i
+                    mark = "●" if self.searchScope == scope else "○"
+                    attr = curses.A_REVERSE if self.searchScope == scope else 0
+                    self.stdscr.addstr(y, 2, fitWidth(f"{mark} {label}", w - 3).rstrip(), attr)
+                    self.clickMap[y] = ("search_scope", scope)
+                self.stdscr.addstr(8, 0, "←→ 移動游標　Enter 搜尋　Esc 返回")
+        except curses.error:
             pass
 
     def drawSearchResults(self, h, w):
@@ -462,7 +493,8 @@ class DrawMixin:
         lines.append("  章節列右側顯示可見經節範圍、括號內的目前節數，以及本章總節數")
         lines.append("  恢復本點擊經文或按 Enter 可展開／收合目前經節的註解")
         lines.append("  l 或 L   邏輯檢視：目前經節各註的命題判讀與定理（需 bibletool[logic] 與邏輯庫）")
-        lines.append("  y   複製目前經節　　/   搜尋全經文")
+        lines.append("  y   複製目前經節　　/   搜尋經文（下方可選全經文／本章範圍）")
+        lines.append("  f 或 Ctrl+F   在本章搜尋（於指令列輸入關鍵字）")
         lines.append("  b 或 B   返回上一頁（含畫面／模式切換的完整紀錄）")
         lines.append("  q   離開程式（詢問 y/n）　　Q   直接離開程式")
         lines.append("  :   進入指令模式（類似 vim），可輸入以下指令")
@@ -495,7 +527,10 @@ class DrawMixin:
         lines.append("  :search 或 :find      在目前經文版本搜尋（可多字串，交集查詢）")
         lines.append("  :search -e Christ     在英文經文搜尋")
         lines.append("  :search a b --exclude c   同時含 a、b 後再扣除含 c 的結果")
-        lines.append("  按 / 搜尋             與 :search 同一套查詢邏輯（交集／-e／--exclude）")
+        lines.append("  按 / 搜尋             與 :search 同一套查詢邏輯（交集／-e／--exclude），")
+        lines.append("                        畫面下方以 ↑↓ 選擇全經文或本章範圍")
+        lines.append("  :search-chapter 或 :find-chapter  只在本章搜尋（:search --chapter 亦同）")
+        lines.append("  搜尋／指令輸入        ←→ 移動游標，Home/End 首尾，Delete 刪除")
         lines.append("  Strong 畫面的搜尋     搜尋和合本（忽略標記與全形空格），不支援 -e")
         lines.append("  :module 或 :mod       列出已安裝的聖經模組；:module kjv 切換並記為預設")
         lines.append("  :help                 顯示本說明")

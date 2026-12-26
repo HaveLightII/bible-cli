@@ -28,7 +28,8 @@ class App(NavigationMixin, ClipboardMixin, NotesMixin, DrawMixin, KeyMixin, Comm
     _NAV_KEYS = (
         "mode", "showEn", "showCuv", "showOutline",
         "searchQuery", "searchInputText", "searchResults", "searchScroll", "searchIdx",
-        "searchKind",
+        "searchKind", "searchScope", "searchScopeBook", "searchScopeChapter",
+        "searchCursor",
     )
     _WORLD_NAV_KEYS = (
         "bookIdx", "bookScroll",
@@ -84,6 +85,11 @@ class App(NavigationMixin, ClipboardMixin, NotesMixin, DrawMixin, KeyMixin, Comm
         self.searchScroll = 0
         self.searchIdx = 0
         self.searchKind = "recovery"
+        self.searchScope = "all"
+        self.searchScopeBook = None
+        self.searchScopeChapter = None
+        self.searchCursor = 0
+        self._keyIsChar = False
         self._cuvSearchSource = None
 
         self.strongWorld = World(
@@ -105,6 +111,7 @@ class App(NavigationMixin, ClipboardMixin, NotesMixin, DrawMixin, KeyMixin, Comm
 
         self.commandMode = False
         self.cmdBuffer = ""
+        self.cmdCursor = 0
         self.cmdError = None
         self._wantQuit = False
         self.helpScroll = 0
@@ -127,6 +134,7 @@ class App(NavigationMixin, ClipboardMixin, NotesMixin, DrawMixin, KeyMixin, Comm
         self._optionFieldIdx = 0
         self._optionEditing = False
         self._optionEditBuffer = ""
+        self._optionCursor = 0
         self._prevModeBeforeConfirm = None
         self._detectStorage()
 

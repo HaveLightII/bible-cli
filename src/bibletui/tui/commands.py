@@ -18,16 +18,43 @@ class CommandMixin:
             return self.searchKind
         return "recovery"
 
-    def _openSearch(self):
+    def _searchContextRef(self):
+        r, s = self.recoveryWorld, self.strongWorld
+        if self.mode == "read" and r.selectedBookIndex and r.selectedChapter:
+            return r.selectedBookIndex, r.selectedChapter
+        if self.mode == "strong_read" and s.selectedBookIndex and s.selectedChapter:
+            return s.selectedBookIndex, s.selectedChapter
+        if self.mode == "chapters" and r.selectedBookIndex:
+            return r.selectedBookIndex, r.chapterIdx + 1
+        if self.mode == "strong_chapters" and s.selectedBookIndex:
+            return s.selectedBookIndex, s.chapterIdx + 1
+        if self.mode in ("search_input", "search_results") and self.searchScopeBook:
+            return self.searchScopeBook, self.searchScopeChapter
+        return None, None
+
+    def _openSearch(self, scope="all"):
         kind = self._searchKindHere()
+        book, chapter = self._searchContextRef()
         self._pushHistory()
         if self.searchKind != kind:
             self.searchKind = kind
             self._clearModuleSearch()
-        if self.searchQuery and self.searchResults:
-            self.mode = "search_results"
-        else:
-            self.mode = "search_input"
+        if book:
+            self.searchScopeBook = book
+            self.searchScopeChapter = chapter
+        self.searchScope = scope if self.searchScopeBook else "all"
+        self.searchCursor = len(self.searchInputText)
+        self.mode = "search_input"
+
+    def _openChapterSearchCommand(self):
+        book, _chapter = self._searchContextRef()
+        if not book:
+            self.statusMessage = "目前不在章節內，無法在本章搜尋"
+            return
+        self.commandMode = True
+        self.cmdBuffer = "search-chapter "
+        self.cmdCursor = len(self.cmdBuffer)
+        self.cmdError = None
 
     def _setCmdError(self, message):
         self.cmdError = message
@@ -44,6 +71,7 @@ class CommandMixin:
             cmdline = self.cmdBuffer
             self.commandMode = False
             self.cmdBuffer = ""
+            self.cmdCursor = 0
             self._executeCommand(cmdline)
             if self._wantQuit:
                 return False
@@ -51,16 +79,10 @@ class CommandMixin:
         if ch == 27:
             self.commandMode = False
             self.cmdBuffer = ""
+            self.cmdCursor = 0
             return True
-        if ch in (curses.KEY_BACKSPACE, 127, 8):
-            self.cmdBuffer = self.cmdBuffer[:-1]
-            return True
-        if 32 <= ch < 0x110000:
-            try:
-                self.cmdBuffer += chr(ch)
-            except ValueError:
-                pass
-            return True
+        self.cmdBuffer, self.cmdCursor = self._editText(
+            self.cmdBuffer, self.cmdCursor, ch)
         return True
 
     def _executeCommand(self, cmdline):
@@ -96,6 +118,8 @@ class CommandMixin:
                 self._cmdToggle(rest, "showOutline", "綱目及註解")
             elif headLower in ("search", "find"):
                 self._cmdSearch(rest)
+            elif headLower in ("search-chapter", "find-chapter"):
+                self._cmdSearch(rest, scope="chapter")
             elif headLower == "help":
                 self._cmdHelp()
             elif headLower == "setup-storage":
@@ -340,8 +364,28 @@ class CommandMixin:
             return "找不到恢復本資料庫"
         return None
 
-    def _cmdSearch(self, tokens):
+    def _execSearch(self, kind, useEnglish, includeTerms, excludeTerms,
+                    scope="all", book=None, chapter=None):
+        if kind == "strong":
+            label, results = self._execStrongSearch(includeTerms, excludeTerms)
+        else:
+            label, results = self._execSearchQuery(useEnglish, includeTerms, excludeTerms)
+        if scope == "chapter" and book:
+            results = [r for r in results
+                       if r["book_index"] == book and r["chapter"] == chapter]
+            world = self.strongWorld if kind == "strong" else self.recoveryWorld
+            label = f"本章 {self._bookNameFor(world, book)} 第{chapter}章：{label}"
+        return label, results
+
+    def _cmdSearch(self, tokens, scope="all"):
+        if "--chapter" in tokens:
+            scope = "chapter"
+            tokens = [t for t in tokens if t != "--chapter"]
         kind = self._searchKindHere()
+        book, chapter = self._searchContextRef() if scope == "chapter" else (None, None)
+        if scope == "chapter" and not book:
+            self._setCmdError("目前不在章節內，無法在本章搜尋")
+            return
         parsed = self._parseSearchTokens(tokens)
         problem = self._searchUnavailable(kind, bool(parsed and parsed[0]))
         if problem:
@@ -351,13 +395,16 @@ class CommandMixin:
             self._setCmdError("請至少輸入一個搜尋字串")
             return
         useEnglish, includeTerms, excludeTerms = parsed
-        if kind == "strong":
-            label, results = self._execStrongSearch(includeTerms, excludeTerms)
-        else:
-            label, results = self._execSearchQuery(useEnglish, includeTerms, excludeTerms)
+        label, results = self._execSearch(
+            kind, useEnglish, includeTerms, excludeTerms, scope, book, chapter)
         self._pushHistory()
         self.searchKind = kind
+        self.searchScope = scope
+        if book:
+            self.searchScopeBook = book
+            self.searchScopeChapter = chapter
         self.searchInputText = " ".join(tokens)
+        self.searchCursor = len(self.searchInputText)
         self.searchQuery = label
         self.searchResults = results
         self.searchIdx = 0
