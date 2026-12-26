@@ -5,7 +5,7 @@
 - 方向鍵亂字根因：`handleKey` 把 `get_wch` 回傳的字元與 curses 特殊鍵碼一律轉成整數，文字輸入處理以 `ch >= 32` 判斷可插入字元，`KEY_LEFT`（260）等鍵碼被 `chr()` 轉成 `Ą`、`ą`、`ă`、`Ă` 插入搜尋關鍵字。修正：`handleKey` 記錄 `_keyIsChar` 區分字元與特殊鍵，新增共用 `_editText(text, cursor, ch)` 供搜尋畫面、指令列與設定編輯使用，`←`／`→` 移動游標、Home／End 首尾、Delete／Backspace 刪除、Ctrl+U 清除、游標處插入；搜尋畫面與指令列以反白顯示游標。搜尋畫面 `↑`／`↓` 改為切換查找範圍。
 - 本章搜尋：新增搜尋範圍狀態 `searchScope`（`all`／`chapter`）與 `searchScopeBook`／`searchScopeChapter`（納入歷史快照，模組切換時清除）。讀經／章節畫面按 `f` 或 `Ctrl+F` 於指令列預填 `:search-chapter ` 直接輸入關鍵字；指令另有 `:find-chapter` 與 `:search --chapter`。按 `/` 開啟搜尋畫面（不再直接跳舊結果），關鍵字下方顯示「全經文／本章（書卷 第N章）」選項，以 `↑`／`↓`、Tab、Ctrl+F 或滑鼠點選切換；不在章節內時本章選項標示不可用。搜尋執行共用 `_execSearch` 依範圍過濾結果，結果標題標示「本章 書卷 第N章：關鍵字」，恢復本與 Strong 皆適用，多字串交集／`--exclude`／`-e` 邏輯不變。
 - 驗證：新增測試 4 項（方向鍵編輯不插入亂字、搜尋範圍選項顯示與本章過濾、指令列本章搜尋含 Ctrl+F、Strong 本章搜尋），全部 108 項測試通過。pty 實測（100x30、真實 `bible.db`）：搜尋畫面顯示範圍選項，方向鍵不產生亂字、`↓` 切至本章後搜尋「起初」得本章 1 筆，`f` 指令列搜尋「神創造」得本章 1 筆。版號升至 0.5.3，CHANGELOG、README 按鍵表與程式內說明已同步；本機建置 wheel 82,486 bytes（SHA-256 `08c975b8b90524c00e03bcb00562c3f11bc3bfff336459dd44a235a7f33452f6`）與 sdist 90,233 bytes（SHA-256 `e650dfa6efec2f533544ca3cdca4b4966ce05556c3fa1bce2d590a8b5d15bd09`），twine check 通過。
-- 狀態：目標版本 0.5.3，尚未發布 PyPI，待使用者指示。
+- 狀態：0.5.3 已於 2026-12-26 依使用者指示發布 PyPI（https://pypi.org/project/bibletool/0.5.3/），標籤 `v0.5.3` 指向 commit `341e0f8`，tests run 51883480339 15 組矩陣全數成功。release workflow run 51892689382 建置成功但 Publish to PyPI 因 Trusted Publisher 未設定失敗（同 0.5.2），改以裝置 uv 儲存憑證 `uv publish` 上傳本機成品，PyPI 公布大小與 SHA-256 與本機一致；裝置 `bible` 已更新至 `bibletool[logic]` 0.5.3。
 
 # 章節點擊修正交接紀錄
 
@@ -15,7 +15,7 @@
 - 修正：新增 `_clickChapterFor(world, y, x)`，以 `(y, x // 8)` 直接查 `clickMap` 並核對 `chapterClickTag`，恢復本與 Strong 章節清單共用；點到無章節的格子不動作。
 - 驗證：新增 `tests/test_tui_read.py` 的 `test_clickChapterUsesClickedColumn`，修正前點第 4 章實際開啟第 1 章（`1 != 4`），修正後第 4、9 章與 Strong 第 8 章皆正確。全部 104 項測試通過（Python 3.14.4，`python3 -m unittest discover -s tests`）。pty 實測（100x30、真實 `bible.db`、暫時資料目錄）以 SGR 滑鼠序列點擊創世記第 10 章，正確開啟第 10 章，`Q` 正常離開（離開碼 0）。
 - 狀態：修正 commit `a5c0179` 已 push 至 `main`；其後依使用者指示增版 0.5.2 發布 PyPI，版本提交 `de704c2`（標籤 `v0.5.2`）已 push。本機測試 104 項全過，成品 `bibletool-0.5.2-py3-none-any.whl`（81,029 bytes，SHA-256 `59f90061ee25bcb4e420d86b5868d8bdc06cf366648725b6ad79ae0ed7f04485`）與 `bibletool-0.5.2.tar.gz`（88,080 bytes，SHA-256 `e71afb18b838df52cbe34b05b022ab83258c0558514219388974cad0b079902b`），twine check 通過。release workflow（run 51882094360）建置成功，Trusted Publisher 上傳仍回 403（專案未設定），改以裝置 uv 儲存的 PyPI 憑證 `uv publish` 上傳同一批本機成品，PyPI 公布大小與雜湊一致，requires_dist 含 logic extra。PyPI：https://pypi.org/project/bibletool/0.5.2/ 。隔離 venv 驗證預設安裝 `bible --version` 為 0.5.2、`bible logic` 給安裝提示（離開碼 2），logic extra 安裝正常。裝置已以 `uv tool install --force --refresh "bibletool[logic]==0.5.2"` 更新，`bible --version` 為 0.5.2。
-- tests workflow 既有失敗已修正：workflow 原以 `pip install .` 安裝未含 logic extra，`tests/test_logic.py` 匯入 `bibletui.logic.query` 時缺 `packaging` 而載入失敗（run 51882093828 14／15 組失敗）；依使用者指示改為 `pip install ".[logic]"`（commit `7cbe438` 已 push），run 51882504190 已完成 14 組全數成功，macos-latest／Python 3.13 一組長時間 queued 未分配執行機，其後因 0.5.3 推送觸發 concurrency 取消，改由 0.5.3 的 tests run 驗證完整矩陣。
+- tests workflow 既有失敗已修正：workflow 原以 `pip install .` 安裝未含 logic extra，`tests/test_logic.py` 匯入 `bibletui.logic.query` 時缺 `packaging` 而載入失敗（run 51882093828 14／15 組失敗）；依使用者指示改為 `pip install ".[logic]"`（commit `7cbe438` 已 push），run 51882504190 已完成 14 組全數成功，macos-latest／Python 3.13 一組長時間 queued 未分配執行機，其後因 0.5.3 推送觸發 concurrency 取消，0.5.3 的 tests run 51883480339 其後 15 組全數成功，完整矩陣驗證完成。
 
 # 邏輯庫查詢功能交接紀錄
 
